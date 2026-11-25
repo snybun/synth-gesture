@@ -348,13 +348,15 @@ body {
   flex-shrink: 0;
 }
 
-.tracking-status.is-connecting {
+.tracking-status.is-connecting,
+.tracking-status.is-stale {
   color: #7c5210;
   border-color: rgba(184, 122, 30, 0.45);
   background-color: #f9f0dc;
 }
 
-.tracking-status.is-connecting .tracking-dot {
+.tracking-status.is-connecting .tracking-dot,
+.tracking-status.is-stale .tracking-dot {
   background-color: #b87a1e;
 }
 

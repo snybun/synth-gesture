@@ -469,7 +469,13 @@
     }
 
     if (statusEl) {
-      statusEl.classList.remove("is-off", "is-connecting", "is-connected", "is-disconnected");
+      statusEl.classList.remove(
+        "is-off",
+        "is-connecting",
+        "is-connected",
+        "is-stale",
+        "is-disconnected"
+      );
       statusEl.classList.add(`is-${state.connectionState}`);
       statusEl.dataset.state = state.connectionState;
     }
@@ -479,6 +485,7 @@
         off: "Off",
         connecting: "Connecting...",
         connected: "Connected",
+        stale: "No Signal",
         disconnected: "Disconnected"
       };
       statusText.textContent = labels[state.connectionState] || state.connectionState;

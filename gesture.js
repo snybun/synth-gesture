@@ -15,6 +15,7 @@
   const WRIST_Y_WARM = 0.85;
   const NEUTRAL_BRIGHTNESS = 0.5;
   const GESTURE_SOURCE_ID = "gesture";
+  const DEFAULT_STALE_TIMEOUT_MS = 450;
 
   function resolveInitialUrl() {
     try {
@@ -32,11 +33,15 @@
   let wsUrl = resolveInitialUrl();
   let socket = null;
   let trackingEnabled = false;
-  let connectionState = "off"; // "off" | "connecting" | "connected" | "disconnected"
+  let connectionState = "off"; // "off" | "connecting" | "connected" | "stale" | "disconnected"
   let selectedLane = null;
   let pinchActive = false;
   let playingLane = null;
   let brightness = NEUTRAL_BRIGHTNESS;
+  let requireOpenHand = true;
+  let dataStale = false;
+  let staleTimeoutMs = DEFAULT_STALE_TIMEOUT_MS;
+  let staleTimer = null;
   let reconnectTimer = null;
 
   const stateListeners = new Set();
@@ -98,7 +103,9 @@
       selectedLane,
       pinchActive,
       playingLane,
-      brightness
+      brightness,
+      requireOpenHand,
+      dataStale
     };
   }
 
@@ -165,8 +172,55 @@
     }
   }
 
+  function clearStaleTimer() {
+    if (staleTimer !== null) {
+      window.clearTimeout(staleTimer);
+      staleTimer = null;
+    }
+  }
+
+  function handleTrackingInterruption(options) {
+    const clearSelection = Boolean(options && options.clearSelection);
+    const markStale = Boolean(options && options.markStale);
+
+    pinchActive = false;
+    requireOpenHand = true;
+    releaseGestureNote();
+    applyBrightness(NEUTRAL_BRIGHTNESS);
+
+    if (clearSelection) {
+      setSelectedLane(null);
+    }
+
+    if (markStale) {
+      dataStale = true;
+      if (trackingEnabled && connectionState === "connected") {
+        connectionState = "stale";
+      }
+    }
+  }
+
+  function armStaleWatchdog() {
+    clearStaleTimer();
+    if (!trackingEnabled) return;
+    staleTimer = window.setTimeout(() => {
+      staleTimer = null;
+      if (!trackingEnabled) return;
+      handleTrackingInterruption({ clearSelection: true, markStale: true });
+      notify();
+    }, staleTimeoutMs);
+  }
+
   function processFrame(frame) {
     if (!frame || typeof frame !== "object") return;
+
+    if (dataStale) {
+      dataStale = false;
+      if (trackingEnabled && socket && socket.readyState === WebSocket.OPEN) {
+        connectionState = "connected";
+      }
+    }
+    armStaleWatchdog();
 
     const left = frame.left;
     const right = frame.right;
@@ -189,14 +243,25 @@
       setSelectedLane(null);
     }
 
-    if (rightVisible) {
-      if (right.wrist && typeof right.wrist.y === "number") {
-        applyBrightness(mapWristYToBrightness(right.wrist.y));
+    // If either hand disappears, immediately release the gesture note and
+    // require an open right hand before accepting a new pinch on return.
+    if (!leftVisible || !rightVisible) {
+      handleTrackingInterruption({ clearSelection: !leftVisible, markStale: false });
+      notify();
+      return;
+    }
+
+    if (right.wrist && typeof right.wrist.y === "number") {
+      applyBrightness(mapWristYToBrightness(right.wrist.y));
+    }
+
+    if (requireOpenHand) {
+      if (right.pinch_distance >= PINCH_OPEN_THRESHOLD) {
+        requireOpenHand = false;
       }
-      pinchActive = updatePinchState(right.pinch_distance, pinchActive);
-    } else {
       pinchActive = false;
-      applyBrightness(NEUTRAL_BRIGHTNESS);
+    } else {
+      pinchActive = updatePinchState(right.pinch_distance, pinchActive);
     }
 
     syncGestureNote();
@@ -216,6 +281,7 @@
 
   function closeSocket() {
     clearReconnectTimer();
+    clearStaleTimer();
     if (!socket) return;
     const oldSocket = socket;
     socket = null;
@@ -232,6 +298,8 @@
 
   function openSocket() {
     closeSocket();
+    dataStale = false;
+    requireOpenHand = true;
     connectionState = "connecting";
     notify();
 
@@ -249,6 +317,8 @@
 
     ws.onopen = () => {
       if (socket !== ws || !trackingEnabled) return;
+      dataStale = false;
+      requireOpenHand = true;
       connectionState = "connected";
       notify();
     };
@@ -272,10 +342,9 @@
       if (socket === ws) {
         socket = null;
       }
-      pinchActive = false;
-      releaseGestureNote();
-      applyBrightness(NEUTRAL_BRIGHTNESS);
-      setSelectedLane(null);
+      clearStaleTimer();
+      dataStale = false;
+      handleTrackingInterruption({ clearSelection: true, markStale: false });
       if (trackingEnabled) {
         connectionState = "disconnected";
         notify();
@@ -296,10 +365,8 @@
   function stopTracking() {
     trackingEnabled = false;
     closeSocket();
-    pinchActive = false;
-    releaseGestureNote();
-    applyBrightness(NEUTRAL_BRIGHTNESS);
-    setSelectedLane(null);
+    dataStale = false;
+    handleTrackingInterruption({ clearSelection: true, markStale: false });
     connectionState = "off";
     notify();
   }
@@ -310,6 +377,13 @@
     } else {
       startTracking();
     }
+  }
+
+  function setStaleTimeoutMs(ms) {
+    const numeric = Number(ms);
+    if (!Number.isFinite(numeric) || numeric < 50) return staleTimeoutMs;
+    staleTimeoutMs = numeric;
+    return staleTimeoutMs;
   }
 
   function setUrl(nextUrl) {
@@ -330,6 +404,7 @@
 
   window.HabiGesture = {
     DEFAULT_WS_URL,
+    DEFAULT_STALE_TIMEOUT_MS,
     LANE_BOUNDARY_MARGIN,
     PINCH_CLOSE_THRESHOLD,
     PINCH_OPEN_THRESHOLD,
@@ -338,6 +413,7 @@
     updatePinchState,
     getState,
     setUrl,
+    setStaleTimeoutMs,
     startTracking,
     stopTracking,
     toggleTracking,
