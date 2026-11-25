@@ -283,10 +283,6 @@
   }
 
   async function armRecord() {
-    if (window.HabiAudio && typeof window.HabiAudio.enable === "function") {
-      await window.HabiAudio.enable();
-    }
-
     stopScheduler();
     stopUiLoop();
     if (window.HabiAudio && typeof window.HabiAudio.stopLoopVoices === "function") {
@@ -297,18 +293,23 @@
     mode = "armed";
     updatePlayheadAndStatusUI();
     notify();
+
+    if (window.HabiAudio && typeof window.HabiAudio.enable === "function") {
+      await window.HabiAudio.enable();
+    }
   }
 
   async function startPlayback() {
     if (recordedNotes.length === 0) return false;
-    if (window.HabiAudio && typeof window.HabiAudio.enable === "function") {
-      await window.HabiAudio.enable();
-    }
 
     stopScheduler();
     stopUiLoop();
     if (window.HabiAudio && typeof window.HabiAudio.stopLoopVoices === "function") {
       window.HabiAudio.stopLoopVoices();
+    }
+
+    if (window.HabiAudio && typeof window.HabiAudio.enable === "function") {
+      await window.HabiAudio.enable();
     }
 
     mode = "playing";
