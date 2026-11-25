@@ -17,15 +17,27 @@
         </div>
       </div>
 
-      <button
-        type="button"
-        id="guide-toggle"
-        class="guide-button"
-        aria-expanded="false"
-        aria-controls="guide-panel"
-      >
-        Guide
-      </button>
+      <div class="top-controls">
+        <button
+          type="button"
+          id="sound-toggle"
+          class="sound-button"
+          aria-pressed="false"
+        >
+          <span class="sound-dot" aria-hidden="true"></span>
+          <span class="sound-label">Enable Sound</span>
+        </button>
+
+        <button
+          type="button"
+          id="guide-toggle"
+          class="guide-button"
+          aria-expanded="false"
+          aria-controls="guide-panel"
+        >
+          Guide
+        </button>
+      </div>
     </header>
 
     <aside
@@ -46,6 +58,56 @@
       </button>
     </aside>
 
+    <section class="sound-bar" aria-label="Sound controls">
+      <div class="preset-group" role="group" aria-label="Sound preset">
+        <span class="control-label">Tone</span>
+        <div class="preset-buttons">
+          <button
+            type="button"
+            class="preset-button is-selected"
+            id="preset-cotton"
+            data-preset="cotton"
+            aria-pressed="true"
+          >
+            Cotton
+          </button>
+          <button
+            type="button"
+            class="preset-button"
+            id="preset-copper"
+            data-preset="copper"
+            aria-pressed="false"
+          >
+            Copper
+          </button>
+        </div>
+      </div>
+
+      <div class="volume-group">
+        <button
+          type="button"
+          id="mute-toggle"
+          class="mute-button"
+          aria-pressed="false"
+        >
+          Mute
+        </button>
+        <label class="volume-control" for="volume-slider">
+          <span class="control-label">Volume</span>
+          <input
+            type="range"
+            id="volume-slider"
+            class="volume-slider"
+            min="0"
+            max="100"
+            value="80"
+            aria-label="Master volume"
+          />
+          <span class="volume-value" id="volume-value">80%</span>
+        </label>
+      </div>
+    </section>
+
     <main class="instrument-stage" aria-label="Habi instrument">
       <section class="loom-frame" aria-label="Pentatonic weaving loom">
         <div class="loom-beam loom-beam--top" aria-hidden="true">
@@ -61,6 +123,7 @@
             <div class="lane lane--c" data-lane-index="0" data-note="C" data-key="A">
               <div class="lane-ribbon" aria-hidden="true"></div>
               <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
               <div class="lane-label">
                 <span class="lane-note">C</span>
                 <kbd class="lane-key" aria-label="Keyboard key A">A</kbd>
@@ -70,6 +133,7 @@
             <div class="lane lane--d" data-lane-index="1" data-note="D" data-key="S">
               <div class="lane-ribbon" aria-hidden="true"></div>
               <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
               <div class="lane-label">
                 <span class="lane-note">D</span>
                 <kbd class="lane-key" aria-label="Keyboard key S">S</kbd>
@@ -79,6 +143,7 @@
             <div class="lane lane--e" data-lane-index="2" data-note="E" data-key="D">
               <div class="lane-ribbon" aria-hidden="true"></div>
               <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
               <div class="lane-label">
                 <span class="lane-note">E</span>
                 <kbd class="lane-key" aria-label="Keyboard key D">D</kbd>
@@ -88,6 +153,7 @@
             <div class="lane lane--g" data-lane-index="3" data-note="G" data-key="F">
               <div class="lane-ribbon" aria-hidden="true"></div>
               <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
               <div class="lane-label">
                 <span class="lane-note">G</span>
                 <kbd class="lane-key" aria-label="Keyboard key F">F</kbd>
@@ -97,6 +163,7 @@
             <div class="lane lane--a" data-lane-index="4" data-note="A" data-key="G">
               <div class="lane-ribbon" aria-hidden="true"></div>
               <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
               <div class="lane-label">
                 <span class="lane-note">A</span>
                 <kbd class="lane-key" aria-label="Keyboard key G">G</kbd>
@@ -116,6 +183,7 @@
     </main>
   </div>
 
+  <script src="audio.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
