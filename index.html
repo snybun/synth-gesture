@@ -58,6 +58,56 @@
       </button>
     </aside>
 
+    <section class="sound-bar" aria-label="Sound controls">
+      <div class="preset-group" role="group" aria-label="Sound preset">
+        <span class="control-label">Tone</span>
+        <div class="preset-buttons">
+          <button
+            type="button"
+            class="preset-button is-selected"
+            id="preset-cotton"
+            data-preset="cotton"
+            aria-pressed="true"
+          >
+            Cotton
+          </button>
+          <button
+            type="button"
+            class="preset-button"
+            id="preset-copper"
+            data-preset="copper"
+            aria-pressed="false"
+          >
+            Copper
+          </button>
+        </div>
+      </div>
+
+      <div class="volume-group">
+        <button
+          type="button"
+          id="mute-toggle"
+          class="mute-button"
+          aria-pressed="false"
+        >
+          Mute
+        </button>
+        <label class="volume-control" for="volume-slider">
+          <span class="control-label">Volume</span>
+          <input
+            type="range"
+            id="volume-slider"
+            class="volume-slider"
+            min="0"
+            max="100"
+            value="80"
+            aria-label="Master volume"
+          />
+          <span class="volume-value" id="volume-value">80%</span>
+        </label>
+      </div>
+    </section>
+
     <main class="instrument-stage" aria-label="Habi instrument">
       <section class="loom-frame" aria-label="Pentatonic weaving loom">
         <div class="loom-beam loom-beam--top" aria-hidden="true">

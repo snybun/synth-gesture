@@ -255,6 +255,111 @@ body {
   font-size: 0.82rem;
 }
 
+.sound-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: var(--ivory-deep);
+  border: 1px solid var(--border-loom);
+}
+
+.preset-group,
+.volume-group,
+.volume-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.control-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.preset-buttons {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--ivory);
+  border: 1.5px solid var(--border-loom);
+  gap: 3px;
+}
+
+.preset-button,
+.mute-button {
+  appearance: none;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+  background-color: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  padding: 7px 13px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.preset-button:hover {
+  background-color: rgba(47, 38, 32, 0.08);
+}
+
+.preset-button.is-selected {
+  background-color: var(--beam-wood);
+  color: var(--ivory);
+}
+
+.mute-button {
+  background-color: var(--ivory);
+  border-color: var(--beam-wood);
+}
+
+.mute-button:hover {
+  background-color: var(--beam-wood);
+  color: var(--ivory);
+}
+
+.mute-button.is-muted {
+  background-color: var(--lane-c-accent);
+  border-color: var(--lane-c-accent);
+  color: var(--ivory);
+}
+
+.preset-button:focus-visible,
+.mute-button:focus-visible,
+.volume-slider:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.volume-slider {
+  width: 120px;
+  accent-color: var(--beam-wood);
+  cursor: pointer;
+  margin: 0;
+}
+
+.volume-slider.is-muted {
+  opacity: 0.45;
+}
+
+.volume-value {
+  min-width: 36px;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .instrument-stage {
   flex: 1;
   display: flex;
@@ -515,6 +620,26 @@ body {
     display: none;
   }
 
+  .sound-bar {
+    padding: 8px 10px;
+    gap: 8px 12px;
+  }
+
+  .volume-group {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .volume-control {
+    flex: 1;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .volume-slider {
+    width: 88px;
+  }
+
   .guide-panel {
     flex-direction: column;
     align-items: flex-start;
@@ -531,7 +656,7 @@ body {
   }
 
   .loom-frame {
-    min-height: 320px;
+    min-height: 300px;
   }
 }
 
@@ -546,6 +671,20 @@ body {
     padding: 8px 12px;
     font-size: 0.82rem;
     gap: 6px;
+  }
+
+  .preset-button,
+  .mute-button {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+
+  .volume-control .control-label {
+    display: none;
+  }
+
+  .volume-slider {
+    width: 78px;
   }
 
   .lane-ribbon {

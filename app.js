@@ -155,12 +155,11 @@
   function isEditableTarget(target) {
     if (!target || !(target instanceof Element)) return false;
     const tag = target.tagName;
-    return (
-      tag === "INPUT" ||
-      tag === "TEXTAREA" ||
-      tag === "SELECT" ||
-      target.isContentEditable
-    );
+    if (tag === "INPUT") {
+      const nonTextTypes = ["range", "button", "checkbox", "radio", "submit", "reset"];
+      return !nonTextTypes.includes((target.getAttribute("type") || "").toLowerCase());
+    }
+    return tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
   }
 
   function resolveLaneFromKeyEvent(event) {
@@ -365,10 +364,82 @@
     });
   }
 
+  function updateSoundControlsUI() {
+    if (!window.HabiAudio) return;
+
+    const currentPreset = window.HabiAudio.getPreset();
+    document.querySelectorAll(".preset-button").forEach((btn) => {
+      const selected = btn.dataset.preset === currentPreset;
+      btn.classList.toggle("is-selected", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+
+    const muteBtn = document.getElementById("mute-toggle");
+    const slider = document.getElementById("volume-slider");
+    const valueEl = document.getElementById("volume-value");
+    const muted = window.HabiAudio.isMuted();
+    const volumePct = Math.round(window.HabiAudio.getVolume() * 100);
+
+    if (muteBtn) {
+      muteBtn.classList.toggle("is-muted", muted);
+      muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+      muteBtn.textContent = muted ? "Muted" : "Mute";
+    }
+
+    if (slider) {
+      if (Number(slider.value) !== volumePct) {
+        slider.value = String(volumePct);
+      }
+      slider.classList.toggle("is-muted", muted);
+    }
+
+    if (valueEl) {
+      valueEl.textContent = muted ? "0%" : `${volumePct}%`;
+    }
+  }
+
+  function initSoundControls() {
+    if (!window.HabiAudio) return;
+
+    document.querySelectorAll(".preset-button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const presetId = btn.dataset.preset;
+        if (presetId) {
+          window.HabiAudio.setPreset(presetId);
+          updateSoundControlsUI();
+        }
+      });
+    });
+
+    const muteBtn = document.getElementById("mute-toggle");
+    if (muteBtn) {
+      muteBtn.addEventListener("click", () => {
+        window.HabiAudio.toggleMute();
+        updateSoundControlsUI();
+      });
+    }
+
+    const slider = document.getElementById("volume-slider");
+    if (slider) {
+      slider.addEventListener("input", () => {
+        const vol = Number(slider.value) / 100;
+        window.HabiAudio.setVolume(vol);
+        updateSoundControlsUI();
+      });
+    }
+
+    window.HabiAudio.onStateChange(() => {
+      updateSoundControlsUI();
+    });
+
+    updateSoundControlsUI();
+  }
+
   function init() {
     initLoom();
     initGuide();
     initSoundButton();
+    initSoundControls();
     initLanePointerControls();
     initKeyboardControls();
   }
