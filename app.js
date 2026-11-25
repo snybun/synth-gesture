@@ -97,6 +97,24 @@
     ensureThreadAnimation();
   }
 
+  let selectedLaneIndex = null;
+
+  function setSelectedLane(index) {
+    const normalized =
+      typeof index === "number" && index >= 0 && index < LANES.length ? index : null;
+    selectedLaneIndex = normalized;
+    const laneElements = getLaneElements();
+    laneElements.forEach((el, idx) => {
+      const isSelected = normalized === idx;
+      el.classList.toggle("is-selected", isSelected);
+      el.dataset.selected = isSelected ? "true" : "false";
+    });
+  }
+
+  function getSelectedLane() {
+    return selectedLaneIndex;
+  }
+
   function setActiveLane(index) {
     const laneElements = getLaneElements();
     laneElements.forEach((el, idx) => {
@@ -143,6 +161,9 @@
   function stopAllNotes() {
     activePointers.clear();
     activeKeys.clear();
+    if (window.HabiGesture && typeof window.HabiGesture.releaseGestureNote === "function") {
+      window.HabiGesture.releaseGestureNote();
+    }
     laneHoldSources.forEach((sources, idx) => {
       sources.clear();
       updateLaneVisual(idx);
@@ -435,11 +456,63 @@
     updateSoundControlsUI();
   }
 
+  function updateTrackingUI(state) {
+    const toggleBtn = document.getElementById("tracking-toggle");
+    const statusEl = document.getElementById("tracking-status");
+    const statusText = statusEl ? statusEl.querySelector(".tracking-status-text") : null;
+    if (!state) return;
+
+    if (toggleBtn) {
+      toggleBtn.classList.toggle("is-active", state.trackingEnabled);
+      toggleBtn.setAttribute("aria-pressed", state.trackingEnabled ? "true" : "false");
+      toggleBtn.textContent = state.trackingEnabled ? "Stop Tracking" : "Start Tracking";
+    }
+
+    if (statusEl) {
+      statusEl.classList.remove(
+        "is-off",
+        "is-connecting",
+        "is-connected",
+        "is-stale",
+        "is-disconnected"
+      );
+      statusEl.classList.add(`is-${state.connectionState}`);
+      statusEl.dataset.state = state.connectionState;
+    }
+
+    if (statusText) {
+      const labels = {
+        off: "Off",
+        connecting: "Connecting...",
+        connected: "Connected",
+        stale: "No Signal",
+        disconnected: "Disconnected"
+      };
+      statusText.textContent = labels[state.connectionState] || state.connectionState;
+    }
+  }
+
+  function initTrackingControls() {
+    if (!window.HabiGesture) return;
+    const toggleBtn = document.getElementById("tracking-toggle");
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        window.HabiGesture.toggleTracking();
+      });
+    }
+
+    window.HabiGesture.onStateChange((state) => {
+      updateTrackingUI(state);
+    });
+    updateTrackingUI(window.HabiGesture.getState());
+  }
+
   function init() {
     initLoom();
     initGuide();
     initSoundButton();
     initSoundControls();
+    initTrackingControls();
     initLanePointerControls();
     initKeyboardControls();
   }
@@ -447,6 +520,8 @@
   window.Habi = {
     LANES,
     getLaneElements,
+    setSelectedLane,
+    getSelectedLane,
     setActiveLane,
     clearActiveLane,
     startLaneNote,

@@ -268,6 +268,7 @@ body {
 }
 
 .preset-group,
+.tracking-group,
 .volume-group,
 .volume-control {
   display: flex;
@@ -293,6 +294,7 @@ body {
 }
 
 .preset-button,
+.tracking-button,
 .mute-button {
   appearance: none;
   font-family: inherit;
@@ -306,6 +308,76 @@ body {
   padding: 7px 13px;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.tracking-button {
+  background-color: var(--ivory);
+  border-color: var(--beam-wood);
+}
+
+.tracking-button:hover {
+  background-color: var(--beam-wood);
+  color: var(--ivory);
+}
+
+.tracking-button.is-active {
+  background-color: var(--beam-wood);
+  color: var(--ivory);
+}
+
+.tracking-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background-color: var(--ivory);
+  border: 1px solid var(--border-loom);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.tracking-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #9b8f82;
+  flex-shrink: 0;
+}
+
+.tracking-status.is-connecting,
+.tracking-status.is-stale {
+  color: #7c5210;
+  border-color: rgba(184, 122, 30, 0.45);
+  background-color: #f9f0dc;
+}
+
+.tracking-status.is-connecting .tracking-dot,
+.tracking-status.is-stale .tracking-dot {
+  background-color: #b87a1e;
+}
+
+.tracking-status.is-connected {
+  color: #1f4430;
+  border-color: rgba(61, 117, 88, 0.45);
+  background-color: #e2eee6;
+}
+
+.tracking-status.is-connected .tracking-dot {
+  background-color: #3d7558;
+}
+
+.tracking-status.is-disconnected {
+  color: #7d2c1c;
+  border-color: rgba(196, 81, 56, 0.45);
+  background-color: #f7e2dc;
+}
+
+.tracking-status.is-disconnected .tracking-dot {
+  background-color: #c45138;
 }
 
 .preset-button:hover {
@@ -334,6 +406,7 @@ body {
 }
 
 .preset-button:focus-visible,
+.tracking-button:focus-visible,
 .mute-button:focus-visible,
 .volume-slider:focus-visible {
   outline: 2.5px solid var(--ink);
@@ -595,6 +668,32 @@ body {
   color: var(--ink);
 }
 
+.lane.is-selected {
+  border-color: var(--lane-accent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--lane-accent) 65%, transparent);
+}
+
+.lane.is-selected::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  width: clamp(14px, 2.2vw, 22px);
+  height: clamp(14px, 2.2vw, 22px);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background-color: var(--ivory);
+  border: 3px solid var(--lane-accent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--lane-accent) 45%, transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.lane.is-selected .lane-label {
+  border-color: var(--lane-accent);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--lane-accent) 20%, transparent);
+}
+
 .lane.is-active {
   border-color: var(--lane-accent);
   background-color: color-mix(in srgb, var(--lane-accent) 22%, var(--lane-bg));
@@ -674,6 +773,7 @@ body {
   }
 
   .preset-button,
+  .tracking-button,
   .mute-button {
     padding: 6px 10px;
     font-size: 0.8rem;
