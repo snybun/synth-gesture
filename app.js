@@ -41,16 +41,86 @@
     }
   }
 
+  function getGuideElements() {
+    return {
+      toggle: document.getElementById("guide-toggle"),
+      panel: document.getElementById("guide-panel"),
+      close: document.getElementById("guide-close")
+    };
+  }
+
+  function isGuideOpen() {
+    const { panel } = getGuideElements();
+    return Boolean(panel && !panel.hidden);
+  }
+
+  function openGuide() {
+    const { toggle, panel } = getGuideElements();
+    if (!toggle || !panel) return;
+    panel.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+  }
+
+  function closeGuide(options) {
+    const { toggle, panel } = getGuideElements();
+    if (!toggle || !panel) return;
+    const shouldRestoreFocus = Boolean(options && options.restoreFocus);
+    panel.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+    if (shouldRestoreFocus) {
+      toggle.focus();
+    }
+  }
+
+  function toggleGuide() {
+    if (isGuideOpen()) {
+      closeGuide();
+    } else {
+      openGuide();
+    }
+  }
+
+  function initGuide() {
+    const { toggle, panel, close } = getGuideElements();
+    if (!toggle || !panel) return;
+
+    toggle.addEventListener("click", () => {
+      toggleGuide();
+    });
+
+    if (close) {
+      close.addEventListener("click", () => {
+        closeGuide({ restoreFocus: true });
+      });
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isGuideOpen()) {
+        event.preventDefault();
+        closeGuide({ restoreFocus: true });
+      }
+    });
+  }
+
+  function init() {
+    initLoom();
+    initGuide();
+  }
+
   window.Habi = {
     LANES,
     getLaneElements,
     setActiveLane,
-    clearActiveLane
+    clearActiveLane,
+    openGuide,
+    closeGuide,
+    toggleGuide,
+    isGuideOpen
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initLoom);
+    document.addEventListener("DOMContentLoaded", init);
   } else {
-    initLoom();
+    init();
   }
 })();

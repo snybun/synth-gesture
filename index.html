@@ -16,7 +16,35 @@
           <p class="brand-subtitle">Gesture Loom Synthesizer</p>
         </div>
       </div>
+
+      <button
+        type="button"
+        id="guide-toggle"
+        class="guide-button"
+        aria-expanded="false"
+        aria-controls="guide-panel"
+      >
+        Guide
+      </button>
     </header>
+
+    <aside
+      id="guide-panel"
+      class="guide-panel"
+      role="region"
+      aria-label="How to play Habi"
+      hidden
+    >
+      <p class="guide-copy">Move your left hand to choose a note. Pinch your right hand to play.</p>
+      <button
+        type="button"
+        id="guide-close"
+        class="guide-close"
+        aria-label="Close guide"
+      >
+        Close
+      </button>
+    </aside>
 
     <main class="instrument-stage" aria-label="Habi instrument">
       <section class="loom-frame" aria-label="Pentatonic weaving loom">

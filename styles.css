@@ -68,25 +68,27 @@ body {
 
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 20px 28px 28px;
+  padding: clamp(12px, 2.4vw, 24px) clamp(10px, 3vw, 28px) clamp(14px, 2.8vw, 28px);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: clamp(12px, 2vw, 18px);
 }
 
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .brand-mark {
@@ -110,12 +112,13 @@ body {
   display: flex;
   align-items: baseline;
   gap: 10px;
+  min-width: 0;
 }
 
 .brand-title {
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.65rem;
+  font-size: clamp(1.35rem, 3.5vw, 1.65rem);
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -128,6 +131,89 @@ body {
   font-weight: 500;
   color: var(--ink-muted);
   letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.guide-button,
+.guide-close {
+  appearance: none;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+  background-color: var(--ivory-deep);
+  border: 1.5px solid var(--beam-wood);
+  border-radius: 999px;
+  padding: 9px 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+}
+
+.guide-button:hover,
+.guide-close:hover {
+  background-color: var(--beam-wood);
+  color: var(--ivory);
+}
+
+.guide-button[aria-expanded="true"] {
+  background-color: var(--beam-wood);
+  color: var(--ivory);
+}
+
+.guide-button:focus-visible,
+.guide-close:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.guide-panel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px 13px 20px;
+  border-radius: 12px;
+  background-color: #fbf8f2;
+  border: 1.5px solid var(--border-loom);
+  box-shadow: 0 8px 24px rgba(38, 28, 19, 0.08);
+  overflow: hidden;
+}
+
+.guide-panel[hidden] {
+  display: none;
+}
+
+.guide-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  background: linear-gradient(
+    180deg,
+    var(--lane-c-accent) 0% 20%,
+    var(--lane-d-accent) 20% 40%,
+    var(--lane-e-accent) 40% 60%,
+    var(--lane-g-accent) 60% 80%,
+    var(--lane-a-accent) 80% 100%
+  );
+}
+
+.guide-copy {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.guide-close {
+  padding: 7px 13px;
+  font-size: 0.82rem;
 }
 
 .instrument-stage {
@@ -135,14 +221,16 @@ body {
   display: flex;
   align-items: stretch;
   justify-content: center;
+  min-height: 0;
 }
 
 .loom-frame {
   width: 100%;
-  min-height: 520px;
+  flex: 1;
+  min-height: 380px;
   display: flex;
   flex-direction: column;
-  border-radius: 18px;
+  border-radius: clamp(12px, 2vw, 18px);
   background-color: var(--ivory-deep);
   border: 1px solid var(--border-loom);
   box-shadow: var(--shadow-loom);
@@ -150,13 +238,13 @@ body {
 }
 
 .loom-beam {
-  height: 28px;
+  height: clamp(20px, 3vw, 28px);
   background: linear-gradient(180deg, var(--beam-wood-highlight) 0%, var(--beam-wood) 100%);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
   justify-items: center;
-  padding: 0 18px;
+  padding: 0 clamp(8px, 2vw, 18px);
   flex-shrink: 0;
 }
 
@@ -169,8 +257,8 @@ body {
 }
 
 .beam-peg {
-  width: 18px;
-  height: 6px;
+  width: clamp(10px, 2vw, 18px);
+  height: 5px;
   border-radius: 999px;
   background-color: var(--beam-peg);
   opacity: 0.85;
@@ -180,12 +268,12 @@ body {
 .loom-bed {
   flex: 1;
   display: flex;
-  padding: 14px 18px;
+  padding: clamp(8px, 1.8vw, 14px) clamp(8px, 2vw, 18px);
   background:
     repeating-linear-gradient(
       0deg,
-      rgba(47, 38, 32, 0.04) 0px,
-      rgba(47, 38, 32, 0.04) 1px,
+      rgba(47, 38, 32, 0.045) 0px,
+      rgba(47, 38, 32, 0.045) 1px,
       transparent 1px,
       transparent 28px
     ),
@@ -196,7 +284,7 @@ body {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
+  gap: clamp(6px, 1.5vw, 14px);
 }
 
 .lane {
@@ -205,8 +293,8 @@ body {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  padding: 24px 12px 26px;
-  border-radius: 12px;
+  padding: clamp(14px, 2.5vw, 24px) clamp(4px, 1.2vw, 12px) clamp(14px, 2.8vw, 26px);
+  border-radius: clamp(8px, 1.4vw, 12px);
   background-color: var(--lane-bg);
   border: 1.5px solid color-mix(in srgb, var(--lane-accent) 38%, transparent);
   overflow: hidden;
@@ -280,18 +368,18 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  min-width: 78px;
-  border-radius: 12px;
-  background-color: rgba(246, 241, 231, 0.92);
+  gap: clamp(6px, 1.2vw, 10px);
+  padding: clamp(9px, 1.8vw, 14px) clamp(6px, 2vw, 18px);
+  width: min(100%, 84px);
+  border-radius: clamp(8px, 1.4vw, 12px);
+  background-color: rgba(246, 241, 231, 0.94);
   border: 1.5px solid color-mix(in srgb, var(--lane-accent) 45%, transparent);
   box-shadow: 0 4px 14px rgba(29, 25, 22, 0.08);
 }
 
 .lane-note {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 2rem;
+  font-size: clamp(1.3rem, 3.6vw, 2rem);
   font-weight: 700;
   line-height: 1;
   color: var(--ink);
@@ -301,15 +389,15 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 34px;
-  height: 30px;
-  padding: 0 8px;
+  min-width: clamp(26px, 4.2vw, 34px);
+  height: clamp(24px, 3.8vw, 30px);
+  padding: 0 6px;
   border-radius: 7px;
   background-color: var(--ivory);
   border: 1.5px solid var(--beam-wood);
   border-bottom-width: 3px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.9rem;
+  font-size: clamp(0.78rem, 1.8vw, 0.9rem);
   font-weight: 700;
   line-height: 1;
   color: var(--ink);
@@ -318,4 +406,53 @@ body {
 .lane.is-active {
   border-color: var(--lane-accent);
   box-shadow: inset 0 0 0 2px var(--lane-accent), 0 8px 20px rgba(29, 25, 22, 0.1);
+}
+
+@media (max-width: 640px) {
+  .brand-subtitle {
+    display: none;
+  }
+
+  .guide-panel {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px 12px 18px;
+  }
+
+  .guide-copy {
+    font-size: 0.92rem;
+  }
+
+  .guide-close {
+    align-self: flex-end;
+  }
+
+  .loom-frame {
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 400px) {
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+  }
+
+  .guide-button {
+    padding: 8px 14px;
+    font-size: 0.85rem;
+  }
+
+  .lane-ribbon {
+    height: 8px;
+  }
+
+  .lane-warp {
+    inset: 8px 0 0;
+  }
+
+  .lane-label {
+    padding: 9px 4px;
+  }
 }
