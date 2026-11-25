@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Habi — Two-Hand Gesture Synthesizer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1 class="brand-title">Habi</h1>
+          <p class="brand-subtitle">Gesture Loom Synthesizer</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="instrument-stage" aria-label="Habi instrument">
+      <section class="loom-frame" aria-label="Pentatonic weaving loom">
+        <div class="loom-beam loom-beam--top" aria-hidden="true">
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+        </div>
+
+        <div class="loom-bed">
+          <div class="loom-lanes" id="loom-lanes" role="group" aria-label="Five note lanes: C, D, E, G, A">
+            <div class="lane lane--c" data-lane-index="0" data-note="C" data-key="A">
+              <div class="lane-ribbon" aria-hidden="true"></div>
+              <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-label">
+                <span class="lane-note">C</span>
+                <kbd class="lane-key" aria-label="Keyboard key A">A</kbd>
+              </div>
+            </div>
+
+            <div class="lane lane--d" data-lane-index="1" data-note="D" data-key="S">
+              <div class="lane-ribbon" aria-hidden="true"></div>
+              <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-label">
+                <span class="lane-note">D</span>
+                <kbd class="lane-key" aria-label="Keyboard key S">S</kbd>
+              </div>
+            </div>
+
+            <div class="lane lane--e" data-lane-index="2" data-note="E" data-key="D">
+              <div class="lane-ribbon" aria-hidden="true"></div>
+              <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-label">
+                <span class="lane-note">E</span>
+                <kbd class="lane-key" aria-label="Keyboard key D">D</kbd>
+              </div>
+            </div>
+
+            <div class="lane lane--g" data-lane-index="3" data-note="G" data-key="F">
+              <div class="lane-ribbon" aria-hidden="true"></div>
+              <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-label">
+                <span class="lane-note">G</span>
+                <kbd class="lane-key" aria-label="Keyboard key F">F</kbd>
+              </div>
+            </div>
+
+            <div class="lane lane--a" data-lane-index="4" data-note="A" data-key="G">
+              <div class="lane-ribbon" aria-hidden="true"></div>
+              <div class="lane-warp" aria-hidden="true"></div>
+              <div class="lane-label">
+                <span class="lane-note">A</span>
+                <kbd class="lane-key" aria-label="Keyboard key G">G</kbd>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="loom-beam loom-beam--bottom" aria-hidden="true">
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+          <span class="beam-peg"></span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
