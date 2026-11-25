@@ -55,10 +55,25 @@
   let currentPresetId = "cotton";
   let masterVolume = 0.8;
   let muted = false;
+  let brightness = 0.5;
 
   const activeVoices = new Map();
   const loopVoices = new Set();
   const stateListeners = new Set();
+
+  function getBrightnessMultiplier(value) {
+    const b = Math.max(0, Math.min(1, Number(value)));
+    // 0.0 -> 0.45x (warm), 0.5 -> 1.0x (neutral), 1.0 -> 2.8x (bright)
+    if (b <= 0.5) {
+      return 0.45 + (b / 0.5) * 0.55;
+    }
+    return 1.0 + ((b - 0.5) / 0.5) * 1.8;
+  }
+
+  function scaleCutoff(baseFreq, brightnessValue) {
+    const scaled = baseFreq * getBrightnessMultiplier(brightnessValue);
+    return Math.max(180, Math.min(8500, scaled));
+  }
 
   function getAudioContextClass() {
     return window.AudioContext || window.webkitAudioContext || null;
@@ -92,6 +107,7 @@
       preset: currentPresetId,
       volume: masterVolume,
       muted,
+      brightness,
       effectiveGain: getEffectiveMasterGain()
     };
     stateListeners.forEach((fn) => {
@@ -201,14 +217,37 @@
     return setMuted(!muted);
   }
 
+  function getBrightness() {
+    return brightness;
+  }
+
+  function setBrightness(value) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return brightness;
+    brightness = Math.max(0, Math.min(1, numeric));
+    if (audioCtx && activeVoices.size > 0) {
+      const now = audioCtx.currentTime;
+      activeVoices.forEach((voice) => {
+        voice.applyBrightness(brightness, now);
+      });
+    }
+    notifyStateChange();
+    return brightness;
+  }
+
+  function getCurrentFilterCutoff() {
+    const preset = PRESETS[currentPresetId] || PRESETS.cotton;
+    return scaleCutoff(preset.filterSustain, brightness);
+  }
+
   function createVoice(ctx, frequency, preset) {
     const now = ctx.currentTime;
     const voiceGain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(preset.filterStart, now);
+    filter.frequency.setValueAtTime(scaleCutoff(preset.filterStart, brightness), now);
     filter.frequency.exponentialRampToValueAtTime(
-      Math.max(80, preset.filterSustain),
+      Math.max(80, scaleCutoff(preset.filterSustain, brightness)),
       now + preset.filterDecay
     );
     filter.Q.setValueAtTime(preset.filterQ, now);
@@ -279,10 +318,28 @@
           );
           harmonicGain.gain.setTargetAtTime(nextPreset.harmonicGain, t, 0.02);
           filter.frequency.cancelScheduledValues(t);
-          filter.frequency.setTargetAtTime(nextPreset.filterSustain, t, 0.03);
+          filter.frequency.setTargetAtTime(
+            scaleCutoff(nextPreset.filterSustain, brightness),
+            t,
+            0.03
+          );
           filter.Q.setTargetAtTime(nextPreset.filterQ, t, 0.03);
           voiceGain.gain.cancelScheduledValues(t);
           voiceGain.gain.setTargetAtTime(nextPreset.sustainGain, t, 0.03);
+        } catch (_err) {
+          // Safeguard against browser parameter scheduling edge cases.
+        }
+      },
+      applyBrightness(nextBrightness, time) {
+        if (released) return;
+        const t = typeof time === "number" ? time : ctx.currentTime;
+        try {
+          filter.frequency.cancelScheduledValues(t);
+          filter.frequency.setTargetAtTime(
+            scaleCutoff(voicePreset.filterSustain, nextBrightness),
+            t,
+            0.04
+          );
         } catch (_err) {
           // Safeguard against browser parameter scheduling edge cases.
         }
@@ -541,6 +598,9 @@
     isMuted,
     setMuted,
     toggleMute,
+    getBrightness,
+    setBrightness,
+    getCurrentFilterCutoff,
     getEffectiveMasterGain,
     startNote,
     stopNote,
