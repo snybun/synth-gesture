@@ -57,6 +57,7 @@
   let muted = false;
 
   const activeVoices = new Map();
+  const loopVoices = new Set();
   const stateListeners = new Set();
 
   function getAudioContextClass() {
@@ -158,9 +159,12 @@
     currentPresetId = presetId;
     const preset = PRESETS[presetId];
 
-    if (audioCtx && activeVoices.size > 0) {
+    if (audioCtx && (activeVoices.size > 0 || loopVoices.size > 0)) {
       const now = audioCtx.currentTime;
       activeVoices.forEach((voice) => {
+        voice.applyPreset(preset, now);
+      });
+      loopVoices.forEach((voice) => {
         voice.applyPreset(preset, now);
       });
     }
@@ -314,6 +318,151 @@
     };
   }
 
+  function getCurrentTime() {
+    const ctx = ensureContext();
+    return ctx ? ctx.currentTime : 0;
+  }
+
+  function scheduleNote(laneIndex, voiceId, startTime, durationSeconds) {
+    const info = getNoteInfo(laneIndex);
+    if (!info) return null;
+
+    const ctx = ensureContext();
+    if (!ctx) return null;
+
+    if (!enabled) {
+      enabled = true;
+    }
+
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+
+    const preset = PRESETS[currentPresetId] || PRESETS.cotton;
+    const now = ctx.currentTime;
+    const startAt = Math.max(now, Number(startTime));
+    const safeDuration = Math.max(0.05, Number(durationSeconds) || 0.25);
+    const releaseAt = startAt + safeDuration;
+    const stopAt = releaseAt + preset.release + 0.03;
+
+    const voiceGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(preset.filterStart, startAt);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(80, preset.filterSustain),
+      startAt + preset.filterDecay
+    );
+    filter.Q.setValueAtTime(preset.filterQ, startAt);
+
+    const oscMain = ctx.createOscillator();
+    oscMain.type = preset.mainWave;
+    oscMain.frequency.setValueAtTime(info.frequency, startAt);
+
+    const oscHarmonic = ctx.createOscillator();
+    oscHarmonic.type = preset.harmonicWave;
+    oscHarmonic.frequency.setValueAtTime(
+      info.frequency * preset.harmonicMultiplier,
+      startAt
+    );
+
+    const harmonicGain = ctx.createGain();
+    harmonicGain.gain.setValueAtTime(preset.harmonicGain, startAt);
+
+    voiceGain.gain.setValueAtTime(0.0001, startAt);
+    voiceGain.gain.linearRampToValueAtTime(preset.peakGain, startAt + preset.attack);
+    const decayEnd = Math.min(releaseAt, startAt + preset.attack + preset.decay);
+    voiceGain.gain.exponentialRampToValueAtTime(
+      Math.max(0.001, preset.sustainGain),
+      Math.max(startAt + preset.attack + 0.005, decayEnd)
+    );
+    voiceGain.gain.setValueAtTime(Math.max(0.001, preset.sustainGain), releaseAt);
+    voiceGain.gain.linearRampToValueAtTime(0.0001, releaseAt + preset.release);
+
+    oscMain.connect(filter);
+    oscHarmonic.connect(harmonicGain);
+    harmonicGain.connect(filter);
+    filter.connect(voiceGain);
+    voiceGain.connect(masterGain);
+
+    oscMain.start(startAt);
+    oscHarmonic.start(startAt);
+    oscMain.stop(stopAt);
+    oscHarmonic.stop(stopAt);
+
+    let stopped = false;
+    const handle = {
+      laneIndex,
+      voiceId: voiceId || `loop:${laneIndex}:${startAt.toFixed(4)}`,
+      startAt,
+      releaseAt,
+      applyPreset(nextPreset, time) {
+        if (stopped) return;
+        const t = typeof time === "number" ? time : ctx.currentTime;
+        try {
+          oscMain.type = nextPreset.mainWave;
+          oscHarmonic.type = nextPreset.harmonicWave;
+          harmonicGain.gain.setTargetAtTime(nextPreset.harmonicGain, t, 0.02);
+          filter.frequency.setTargetAtTime(nextPreset.filterSustain, t, 0.03);
+          filter.Q.setTargetAtTime(nextPreset.filterQ, t, 0.03);
+        } catch (_err) {
+          // Ignore parameter scheduling edge cases on finished nodes.
+        }
+      },
+      cancel() {
+        if (stopped) return;
+        stopped = true;
+        loopVoices.delete(handle);
+        const t = ctx.currentTime;
+        try {
+          voiceGain.gain.cancelScheduledValues(t);
+          voiceGain.gain.setValueAtTime(Math.max(voiceGain.gain.value, 0.0001), t);
+          voiceGain.gain.linearRampToValueAtTime(0.0001, t + 0.025);
+          oscMain.stop(t + 0.035);
+          oscHarmonic.stop(t + 0.035);
+        } catch (_err) {
+          try {
+            oscMain.disconnect();
+            oscHarmonic.disconnect();
+            harmonicGain.disconnect();
+            filter.disconnect();
+            voiceGain.disconnect();
+          } catch (_e2) {
+            // Already disconnected.
+          }
+        }
+      }
+    };
+
+    oscMain.onended = () => {
+      stopped = true;
+      loopVoices.delete(handle);
+      try {
+        oscMain.disconnect();
+        oscHarmonic.disconnect();
+        harmonicGain.disconnect();
+        filter.disconnect();
+        voiceGain.disconnect();
+      } catch (_err) {
+        // Nodes already disconnected.
+      }
+    };
+
+    loopVoices.add(handle);
+    return handle;
+  }
+
+  function stopLoopVoices() {
+    if (loopVoices.size === 0) return;
+    const handles = Array.from(loopVoices);
+    loopVoices.clear();
+    handles.forEach((h) => h.cancel());
+  }
+
+  function getLoopVoiceCount() {
+    return loopVoices.size;
+  }
+
   function startNote(laneIndex, voiceId) {
     const info = getNoteInfo(laneIndex);
     if (!info) return false;
@@ -384,6 +533,7 @@
     PRESETS,
     enable,
     isEnabled,
+    getCurrentTime,
     getPreset,
     setPreset,
     getVolume,
@@ -395,6 +545,9 @@
     startNote,
     stopNote,
     stopAll,
+    scheduleNote,
+    stopLoopVoices,
+    getLoopVoiceCount,
     getActiveVoiceIds,
     getActiveVoiceCount,
     getActiveVoicePresets,

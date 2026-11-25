@@ -122,6 +122,9 @@
     if (window.HabiAudio) {
       window.HabiAudio.startNote(laneIndex, voiceId);
     }
+    if (window.HabiLooper && typeof window.HabiLooper.onNoteStart === "function") {
+      window.HabiLooper.onNoteStart(laneIndex, sourceId);
+    }
     return true;
   }
 
@@ -137,6 +140,9 @@
     if (window.HabiAudio) {
       window.HabiAudio.stopNote(voiceId);
     }
+    if (window.HabiLooper && typeof window.HabiLooper.onNoteStop === "function") {
+      window.HabiLooper.onNoteStop(laneIndex, sourceId);
+    }
     return true;
   }
 
@@ -147,6 +153,9 @@
       sources.clear();
       updateLaneVisual(idx);
     });
+    if (window.HabiLooper && typeof window.HabiLooper.closeAllOpenNotes === "function") {
+      window.HabiLooper.closeAllOpenNotes();
+    }
     if (window.HabiAudio) {
       window.HabiAudio.stopAll();
     }
@@ -442,6 +451,9 @@
     initSoundControls();
     initLanePointerControls();
     initKeyboardControls();
+    if (window.HabiLooper && typeof window.HabiLooper.initControls === "function") {
+      window.HabiLooper.initControls();
+    }
   }
 
   window.Habi = {
