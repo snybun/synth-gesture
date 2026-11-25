@@ -9,11 +9,80 @@
     { index: 4, note: "A", label: "A4", frequency: 440.0, key: "G", className: "lane--a" }
   ];
 
+  const KEY_TO_LANE = {
+    KeyA: 0,
+    KeyS: 1,
+    KeyD: 2,
+    KeyF: 3,
+    KeyG: 4,
+    A: 0,
+    S: 1,
+    D: 2,
+    F: 3,
+    G: 4
+  };
+
   const laneHoldSources = LANES.map(() => new Set());
   const activePointers = new Map();
+  const activeKeys = new Set();
+
+  const threadProgress = LANES.map(() => 0);
+  const THREAD_GROW_SECONDS = 1.25;
+  const THREAD_RETRACT_SECONDS = 0.24;
+  let threadAnimationId = null;
+  let lastThreadFrameTime = 0;
 
   function getLaneElements() {
     return Array.from(document.querySelectorAll("#loom-lanes .lane"));
+  }
+
+  function applyThreadVisual(laneEl, progress) {
+    if (!laneEl) return;
+    const clamped = Math.max(0, Math.min(1, progress));
+    laneEl.style.setProperty("--thread-progress", clamped.toFixed(4));
+    laneEl.style.setProperty("--thread-opacity", clamped > 0.005 ? "1" : "0");
+    laneEl.dataset.threadProgress = clamped.toFixed(3);
+  }
+
+  function stepThreadAnimation(timestamp) {
+    if (!lastThreadFrameTime) {
+      lastThreadFrameTime = timestamp;
+    }
+    const dt = Math.min(0.1, Math.max(0.001, (timestamp - lastThreadFrameTime) / 1000));
+    lastThreadFrameTime = timestamp;
+
+    const laneElements = getLaneElements();
+    let keepAnimating = false;
+
+    for (let i = 0; i < LANES.length; i += 1) {
+      const isPlaying = laneHoldSources[i].size > 0;
+      if (isPlaying) {
+        const next = Math.min(1, threadProgress[i] + dt / THREAD_GROW_SECONDS);
+        threadProgress[i] = Math.max(next, 0.08);
+        if (threadProgress[i] < 1) {
+          keepAnimating = true;
+        }
+      } else if (threadProgress[i] > 0) {
+        threadProgress[i] = Math.max(0, threadProgress[i] - dt / THREAD_RETRACT_SECONDS);
+        if (threadProgress[i] > 0) {
+          keepAnimating = true;
+        }
+      }
+      applyThreadVisual(laneElements[i], threadProgress[i]);
+    }
+
+    if (keepAnimating) {
+      threadAnimationId = window.requestAnimationFrame(stepThreadAnimation);
+    } else {
+      threadAnimationId = null;
+      lastThreadFrameTime = 0;
+    }
+  }
+
+  function ensureThreadAnimation() {
+    if (threadAnimationId !== null) return;
+    lastThreadFrameTime = 0;
+    threadAnimationId = window.requestAnimationFrame(stepThreadAnimation);
   }
 
   function updateLaneVisual(index) {
@@ -21,6 +90,11 @@
     if (!laneEl) return;
     const isPlaying = laneHoldSources[index].size > 0;
     laneEl.classList.toggle("is-active", isPlaying);
+    if (isPlaying && threadProgress[index] < 0.08) {
+      threadProgress[index] = 0.08;
+      applyThreadVisual(laneEl, threadProgress[index]);
+    }
+    ensureThreadAnimation();
   }
 
   function setActiveLane(index) {
@@ -68,6 +142,7 @@
 
   function stopAllNotes() {
     activePointers.clear();
+    activeKeys.clear();
     laneHoldSources.forEach((sources, idx) => {
       sources.clear();
       updateLaneVisual(idx);
@@ -75,6 +150,66 @@
     if (window.HabiAudio) {
       window.HabiAudio.stopAll();
     }
+  }
+
+  function isEditableTarget(target) {
+    if (!target || !(target instanceof Element)) return false;
+    const tag = target.tagName;
+    return (
+      tag === "INPUT" ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      target.isContentEditable
+    );
+  }
+
+  function resolveLaneFromKeyEvent(event) {
+    if (event.code && KEY_TO_LANE[event.code] !== undefined) {
+      return KEY_TO_LANE[event.code];
+    }
+    if (event.key) {
+      const upper = event.key.toUpperCase();
+      if (KEY_TO_LANE[upper] !== undefined) {
+        return KEY_TO_LANE[upper];
+      }
+    }
+    return -1;
+  }
+
+  function initKeyboardControls() {
+    window.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+
+      const laneIndex = resolveLaneFromKeyEvent(event);
+      if (laneIndex === -1) return;
+
+      if (event.repeat || activeKeys.has(laneIndex)) {
+        return;
+      }
+
+      activeKeys.add(laneIndex);
+      startLaneNote(laneIndex, "key");
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const laneIndex = resolveLaneFromKeyEvent(event);
+      if (laneIndex === -1) return;
+      if (!activeKeys.has(laneIndex)) return;
+
+      activeKeys.delete(laneIndex);
+      stopLaneNote(laneIndex, "key");
+    });
+
+    window.addEventListener("blur", () => {
+      stopAllNotes();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopAllNotes();
+      }
+    });
   }
 
   function updateSoundButtonUI() {
@@ -235,6 +370,7 @@
     initGuide();
     initSoundButton();
     initLanePointerControls();
+    initKeyboardControls();
   }
 
   window.Habi = {

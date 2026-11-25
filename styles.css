@@ -405,9 +405,52 @@ body {
   pointer-events: none;
 }
 
+.lane-thread {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  top: 10px;
+  width: clamp(12px, 2.2vw, 22px);
+  transform: translateX(-50%) scaleY(var(--thread-progress, 0));
+  transform-origin: bottom center;
+  border-radius: 999px 999px 0 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 250, 240, 0.24) 0px,
+      rgba(255, 250, 240, 0.24) 3px,
+      transparent 3px,
+      transparent 9px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--lane-accent) 82%, #1d1916) 0%,
+      var(--lane-accent) 50%,
+      color-mix(in srgb, var(--lane-accent) 82%, #1d1916) 100%
+    );
+  box-shadow: 0 0 18px color-mix(in srgb, var(--lane-accent) 45%, transparent);
+  opacity: calc(var(--thread-opacity, 0));
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform, opacity;
+}
+
+.lane-thread-tip {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: clamp(18px, 2.8vw, 28px);
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background-color: var(--ivory);
+  border: 2px solid var(--lane-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--lane-accent) 55%, transparent);
+}
+
 .lane-label {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -418,6 +461,7 @@ body {
   background-color: rgba(246, 241, 231, 0.94);
   border: 1.5px solid color-mix(in srgb, var(--lane-accent) 45%, transparent);
   box-shadow: 0 4px 14px rgba(29, 25, 22, 0.08);
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .lane-note {
@@ -448,7 +492,22 @@ body {
 
 .lane.is-active {
   border-color: var(--lane-accent);
-  box-shadow: inset 0 0 0 2px var(--lane-accent), 0 8px 20px rgba(29, 25, 22, 0.1);
+  background-color: color-mix(in srgb, var(--lane-accent) 22%, var(--lane-bg));
+  box-shadow: inset 0 0 0 2px var(--lane-accent), 0 10px 24px rgba(29, 25, 22, 0.14);
+}
+
+.lane.is-active .lane-label {
+  transform: translateY(-2px);
+  border-color: var(--lane-accent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--lane-accent) 28%, transparent);
+}
+
+.lane.is-active .lane-key {
+  background-color: var(--lane-accent);
+  color: var(--ivory);
+  border-color: var(--lane-accent);
+  border-bottom-width: 1.5px;
+  transform: translateY(1px);
 }
 
 @media (max-width: 640px) {
