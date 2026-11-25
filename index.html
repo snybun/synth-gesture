@@ -17,15 +17,27 @@
         </div>
       </div>
 
-      <button
-        type="button"
-        id="guide-toggle"
-        class="guide-button"
-        aria-expanded="false"
-        aria-controls="guide-panel"
-      >
-        Guide
-      </button>
+      <div class="top-controls">
+        <button
+          type="button"
+          id="sound-toggle"
+          class="sound-button"
+          aria-pressed="false"
+        >
+          <span class="sound-dot" aria-hidden="true"></span>
+          <span class="sound-label">Enable Sound</span>
+        </button>
+
+        <button
+          type="button"
+          id="guide-toggle"
+          class="guide-button"
+          aria-expanded="false"
+          aria-controls="guide-panel"
+        >
+          Guide
+        </button>
+      </div>
     </header>
 
     <aside
@@ -116,6 +128,7 @@
     </main>
   </div>
 
+  <script src="audio.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -134,6 +134,14 @@ body {
   white-space: nowrap;
 }
 
+.top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sound-button,
 .guide-button,
 .guide-close {
   appearance: none;
@@ -148,7 +156,37 @@ body {
   padding: 9px 16px;
   cursor: pointer;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   transition: background-color 140ms ease, color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+}
+
+.sound-button {
+  background-color: var(--beam-wood);
+  color: var(--ivory);
+}
+
+.sound-button:hover {
+  background-color: var(--beam-wood-highlight);
+}
+
+.sound-button.is-enabled {
+  background-color: #e2eee6;
+  color: #1f4430;
+  border-color: #3d7558;
+}
+
+.sound-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #d8c6aa;
+  flex-shrink: 0;
+}
+
+.sound-button.is-enabled .sound-dot {
+  background-color: #3d7558;
 }
 
 .guide-button:hover,
@@ -162,6 +200,7 @@ body {
   color: var(--ivory);
 }
 
+.sound-button:focus-visible,
 .guide-button:focus-visible,
 .guide-close:focus-visible {
   outline: 2.5px solid var(--ink);
@@ -298,6 +337,10 @@ body {
   background-color: var(--lane-bg);
   border: 1.5px solid color-mix(in srgb, var(--lane-accent) 38%, transparent);
   overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
   transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
 }
 
@@ -439,9 +482,11 @@ body {
     height: 24px;
   }
 
+  .sound-button,
   .guide-button {
-    padding: 8px 14px;
-    font-size: 0.85rem;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+    gap: 6px;
   }
 
   .lane-ribbon {
