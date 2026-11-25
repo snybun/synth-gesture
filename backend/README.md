@@ -29,3 +29,28 @@ To test a secondary camera index (for example, `1`):
 ```powershell
 .\.venv\Scripts\python.exe backend\camera_check.py --camera 1
 ```
+
+## Streaming Hand Data over WebSocket
+
+Default endpoint: `ws://127.0.0.1:8765`
+
+### Webcam Mode (with mirrored Left/Right preview)
+
+```powershell
+.\.venv\Scripts\python.exe backend\server.py --preview
+```
+
+Without preview window:
+
+```powershell
+.\.venv\Scripts\python.exe backend\server.py
+```
+
+### Simulated Mode (no webcam required)
+
+Streams a repeating `move -> pinch -> release -> hand_loss` sequence:
+
+```powershell
+.\.venv\Scripts\python.exe backend\server.py --simulate
+```
+
