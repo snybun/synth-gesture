@@ -161,6 +161,9 @@
   function stopAllNotes() {
     activePointers.clear();
     activeKeys.clear();
+    if (window.HabiGesture && typeof window.HabiGesture.releaseGestureNote === "function") {
+      window.HabiGesture.releaseGestureNote();
+    }
     laneHoldSources.forEach((sources, idx) => {
       sources.clear();
       updateLaneVisual(idx);

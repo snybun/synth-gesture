@@ -6,6 +6,16 @@
   const LANE_WIDTH = 1 / LANE_COUNT;
   const LANE_BOUNDARY_MARGIN = 0.03;
 
+  // Separate pinch close and open thresholds (normalized by palm size)
+  const PINCH_CLOSE_THRESHOLD = 0.32;
+  const PINCH_OPEN_THRESHOLD = 0.48;
+
+  // Right wrist vertical range mapped to tone brightness (y=0 top -> bright, y=1 bottom -> warm)
+  const WRIST_Y_BRIGHT = 0.2;
+  const WRIST_Y_WARM = 0.85;
+  const NEUTRAL_BRIGHTNESS = 0.5;
+  const GESTURE_SOURCE_ID = "gesture";
+
   function resolveInitialUrl() {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -24,12 +34,36 @@
   let trackingEnabled = false;
   let connectionState = "off"; // "off" | "connecting" | "connected" | "disconnected"
   let selectedLane = null;
+  let pinchActive = false;
+  let playingLane = null;
+  let brightness = NEUTRAL_BRIGHTNESS;
   let reconnectTimer = null;
 
   const stateListeners = new Set();
 
   function clamp01(value) {
     return Math.max(0, Math.min(1, Number(value)));
+  }
+
+  function mapWristYToBrightness(wristY) {
+    const y = clamp01(wristY);
+    return clamp01((WRIST_Y_WARM - y) / (WRIST_Y_WARM - WRIST_Y_BRIGHT));
+  }
+
+  /**
+   * Hysteresis pinch state transition using separate close and open thresholds.
+   */
+  function updatePinchState(pinchDistance, currentlyPinched) {
+    if (typeof pinchDistance !== "number" || !Number.isFinite(pinchDistance)) {
+      return false;
+    }
+    if (!currentlyPinched && pinchDistance <= PINCH_CLOSE_THRESHOLD) {
+      return true;
+    }
+    if (currentlyPinched && pinchDistance >= PINCH_OPEN_THRESHOLD) {
+      return false;
+    }
+    return currentlyPinched;
   }
 
   /**
@@ -61,7 +95,10 @@
       url: wsUrl,
       trackingEnabled,
       connectionState,
-      selectedLane
+      selectedLane,
+      pinchActive,
+      playingLane,
+      brightness
     };
   }
 
@@ -84,6 +121,43 @@
     }
   }
 
+  function applyBrightness(nextBrightness) {
+    const clamped = clamp01(nextBrightness);
+    brightness = clamped;
+    if (window.HabiAudio && typeof window.HabiAudio.setBrightness === "function") {
+      window.HabiAudio.setBrightness(clamped);
+    }
+  }
+
+  function releaseGestureNote() {
+    if (playingLane === null) return;
+    const laneToStop = playingLane;
+    playingLane = null;
+    if (window.Habi && typeof window.Habi.stopLaneNote === "function") {
+      window.Habi.stopLaneNote(laneToStop, GESTURE_SOURCE_ID);
+    }
+  }
+
+  function syncGestureNote() {
+    if (!pinchActive || selectedLane === null) {
+      releaseGestureNote();
+      return;
+    }
+
+    if (playingLane === selectedLane) {
+      return;
+    }
+
+    if (playingLane !== null) {
+      releaseGestureNote();
+    }
+
+    playingLane = selectedLane;
+    if (window.Habi && typeof window.Habi.startLaneNote === "function") {
+      window.Habi.startLaneNote(playingLane, GESTURE_SOURCE_ID);
+    }
+  }
+
   function clearReconnectTimer() {
     if (reconnectTimer !== null) {
       window.clearTimeout(reconnectTimer);
@@ -95,18 +169,37 @@
     if (!frame || typeof frame !== "object") return;
 
     const left = frame.left;
-    if (
+    const right = frame.right;
+    const leftVisible = Boolean(
       left &&
       left.visible &&
       left.index_tip &&
       typeof left.index_tip.x === "number"
-    ) {
+    );
+    const rightVisible = Boolean(
+      right &&
+      right.visible &&
+      typeof right.pinch_distance === "number"
+    );
+
+    if (leftVisible) {
       const nextLane = mapXToLane(left.index_tip.x, selectedLane);
       setSelectedLane(nextLane);
     } else {
       setSelectedLane(null);
     }
 
+    if (rightVisible) {
+      if (right.wrist && typeof right.wrist.y === "number") {
+        applyBrightness(mapWristYToBrightness(right.wrist.y));
+      }
+      pinchActive = updatePinchState(right.pinch_distance, pinchActive);
+    } else {
+      pinchActive = false;
+      applyBrightness(NEUTRAL_BRIGHTNESS);
+    }
+
+    syncGestureNote();
     notify();
   }
 
@@ -179,6 +272,9 @@
       if (socket === ws) {
         socket = null;
       }
+      pinchActive = false;
+      releaseGestureNote();
+      applyBrightness(NEUTRAL_BRIGHTNESS);
       setSelectedLane(null);
       if (trackingEnabled) {
         connectionState = "disconnected";
@@ -200,6 +296,9 @@
   function stopTracking() {
     trackingEnabled = false;
     closeSocket();
+    pinchActive = false;
+    releaseGestureNote();
+    applyBrightness(NEUTRAL_BRIGHTNESS);
     setSelectedLane(null);
     connectionState = "off";
     notify();
@@ -232,12 +331,17 @@
   window.HabiGesture = {
     DEFAULT_WS_URL,
     LANE_BOUNDARY_MARGIN,
+    PINCH_CLOSE_THRESHOLD,
+    PINCH_OPEN_THRESHOLD,
     mapXToLane,
+    mapWristYToBrightness,
+    updatePinchState,
     getState,
     setUrl,
     startTracking,
     stopTracking,
     toggleTracking,
+    releaseGestureNote,
     processFrame,
     onStateChange
   };
