@@ -295,6 +295,7 @@ body {
 
 .preset-button,
 .tracking-button,
+.camera-button,
 .mute-button {
   appearance: none;
   font-family: inherit;
@@ -310,17 +311,20 @@ body {
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.tracking-button {
+.tracking-button,
+.camera-button {
   background-color: var(--ivory);
   border-color: var(--beam-wood);
 }
 
-.tracking-button:hover {
+.tracking-button:hover,
+.camera-button:hover {
   background-color: var(--beam-wood);
   color: var(--ivory);
 }
 
-.tracking-button.is-active {
+.tracking-button.is-active,
+.camera-button.is-active {
   background-color: var(--beam-wood);
   color: var(--ivory);
 }
@@ -407,6 +411,7 @@ body {
 
 .preset-button:focus-visible,
 .tracking-button:focus-visible,
+.camera-button:focus-visible,
 .mute-button:focus-visible,
 .volume-slider:focus-visible {
   outline: 2.5px solid var(--ink);
@@ -483,6 +488,7 @@ body {
 }
 
 .loom-bed {
+  position: relative;
   flex: 1;
   display: flex;
   padding: clamp(8px, 1.8vw, 14px) clamp(8px, 2vw, 18px);
@@ -495,13 +501,203 @@ body {
       transparent 28px
     ),
     var(--ivory);
+  overflow: hidden;
+}
+
+.camera-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background-color: #161311;
+}
+
+.loom-bed.has-camera .camera-stage {
+  opacity: 1;
+}
+
+.camera-feed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camera-feed[hidden] {
+  display: none;
+}
+
+.camera-feed--mirrored {
+  transform: scaleX(-1);
+}
+
+.camera-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(22, 18, 15, 0.02) 0%,
+    rgba(22, 18, 15, 0.16) 100%
+  );
 }
 
 .loom-lanes {
+  position: relative;
+  z-index: 1;
   flex: 1;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(6px, 1.5vw, 14px);
+}
+
+.hand-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.loom-bed.has-camera .lane {
+  background-color: color-mix(in srgb, var(--lane-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--lane-accent) 68%, rgba(246, 241, 231, 0.4));
+}
+
+.loom-bed.has-camera .lane-warp {
+  opacity: 0.42;
+}
+
+.loom-bed.has-camera .lane-label {
+  background-color: rgba(246, 241, 231, 0.9);
+  backdrop-filter: blur(6px);
+}
+
+.loom-bed.has-camera .lane.is-selected {
+  background-color: color-mix(in srgb, var(--lane-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--lane-accent), 0 0 20px color-mix(in srgb, var(--lane-accent) 45%, transparent);
+}
+
+.loom-bed.has-camera .lane.is-active {
+  background-color: color-mix(in srgb, var(--lane-accent) 32%, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--lane-accent), 0 0 26px color-mix(in srgb, var(--lane-accent) 55%, transparent);
+}
+
+.hand-guides {
+  position: absolute;
+  inset: 14px 16px;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.hand-guides[hidden] {
+  display: none;
+}
+
+.hand-guide {
+  width: 144px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background-color: rgba(26, 23, 21, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(246, 241, 231, 0.18);
+  color: #f6f1e7;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.hand-guide-title {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(246, 241, 231, 0.68);
+  margin-bottom: 5px;
+}
+
+.hand-guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hand-guide-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: rgba(246, 241, 231, 0.92);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.hand-guide-item.is-highlighted {
+  background-color: rgba(246, 241, 231, 0.2);
+  color: #ffffff;
+}
+
+.guide-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--lane-accent);
+  flex-shrink: 0;
+}
+
+.guide-swatch.lane--c { --lane-accent: var(--lane-c-accent); }
+.guide-swatch.lane--d { --lane-accent: var(--lane-d-accent); }
+.guide-swatch.lane--e { --lane-accent: var(--lane-e-accent); }
+.guide-swatch.lane--g { --lane-accent: var(--lane-g-accent); }
+.guide-swatch.lane--a { --lane-accent: var(--lane-a-accent); }
+
+.guide-icon {
+  font-size: 0.72rem;
+  color: #e6b865;
+  width: 12px;
+  text-align: center;
+}
+
+.guide-sub {
+  margin-left: auto;
+  font-size: 0.68rem;
+  color: rgba(246, 241, 231, 0.62);
+}
+
+.hand-guide-divider {
+  margin: 10px 0 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(246, 241, 231, 0.14);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(246, 241, 231, 0.65);
+}
+
+.hand-guide-tone {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: rgba(246, 241, 231, 0.85);
+}
+
+.hand-guide-footer {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(246, 241, 231, 0.14);
+  font-size: 0.63rem;
+  line-height: 1.25;
+  color: rgba(246, 241, 231, 0.7);
 }
 
 .lane {
@@ -1016,9 +1212,14 @@ body {
 
   .preset-button,
   .tracking-button,
+  .camera-button,
   .mute-button {
     padding: 6px 10px;
     font-size: 0.8rem;
+  }
+
+  .hand-guides {
+    display: none;
   }
 
   .volume-control .control-label {

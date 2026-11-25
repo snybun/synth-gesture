@@ -45,6 +45,17 @@
   let reconnectTimer = null;
 
   const stateListeners = new Set();
+  const frameListeners = new Set();
+
+  function notifyFrame(frame) {
+    frameListeners.forEach((fn) => {
+      try {
+        fn(frame, getState());
+      } catch (_err) {
+        // Keep gesture loop resilient.
+      }
+    });
+  }
 
   function clamp01(value) {
     return Math.max(0, Math.min(1, Number(value)));
@@ -198,6 +209,7 @@
         connectionState = "stale";
       }
     }
+    notifyFrame(null);
   }
 
   function armStaleWatchdog() {
@@ -246,7 +258,14 @@
     // If either hand disappears, immediately release the gesture note and
     // require an open right hand before accepting a new pinch on return.
     if (!leftVisible || !rightVisible) {
-      handleTrackingInterruption({ clearSelection: !leftVisible, markStale: false });
+      pinchActive = false;
+      requireOpenHand = true;
+      releaseGestureNote();
+      applyBrightness(NEUTRAL_BRIGHTNESS);
+      if (!leftVisible) {
+        setSelectedLane(null);
+      }
+      notifyFrame(frame);
       notify();
       return;
     }
@@ -265,6 +284,7 @@
     }
 
     syncGestureNote();
+    notifyFrame(frame);
     notify();
   }
 
@@ -358,6 +378,9 @@
 
   function startTracking() {
     if (trackingEnabled) return;
+    if (window.Habi && typeof window.Habi.releaseLocalCamera === "function") {
+      window.Habi.releaseLocalCamera();
+    }
     trackingEnabled = true;
     openSocket();
   }
@@ -402,6 +425,11 @@
     return () => stateListeners.delete(listener);
   }
 
+  function onFrame(listener) {
+    frameListeners.add(listener);
+    return () => frameListeners.delete(listener);
+  }
+
   window.HabiGesture = {
     DEFAULT_WS_URL,
     DEFAULT_STALE_TIMEOUT_MS,
@@ -419,6 +447,7 @@
     toggleTracking,
     releaseGestureNote,
     processFrame,
-    onStateChange
+    onStateChange,
+    onFrame
   };
 })();

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
 from pathlib import Path
 import sys
@@ -20,6 +21,20 @@ if __package__ in (None, ""):
 from backend.camera_check import open_camera
 from backend.download_model import DEFAULT_MODEL_PATH
 from backend.tracker import HandTracker, draw_preview_overlay
+
+
+def encode_camera_frame(frame_bgr: Any, max_width: int = 640, quality: int = 65) -> str | None:
+    """Resize and JPEG-encode a mirrored BGR frame to base64 for browser display."""
+    if frame_bgr is None:
+        return None
+    h, w = frame_bgr.shape[:2]
+    if w > max_width:
+        scale = max_width / float(w)
+        frame_bgr = cv2.resize(frame_bgr, (max_width, max(1, int(round(h * scale)))), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", frame_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)])
+    if not ok:
+        return None
+    return base64.b64encode(buf.tobytes()).decode("ascii")
 
 
 def _lerp(a: float, b: float, t: float) -> float:
@@ -42,6 +57,8 @@ def build_simulated_sequence(fps: int = 30) -> list[dict[str, Any]]:
         t = i / max(1, move_frames - 1)
         left_x = round(_lerp(0.12, 0.52, t), 4)
         left_y = round(0.48 - 0.04 * (t * (1.0 - t) * 4.0), 4)
+        pinch_val = round(_lerp(0.86, 0.78, t), 4)
+        spread = pinch_val * 0.09
         frames.append(
             {
                 "mode": "simulated",
@@ -49,12 +66,16 @@ def build_simulated_sequence(fps: int = 30) -> list[dict[str, Any]]:
                 "left": {
                     "visible": True,
                     "index_tip": {"x": left_x, "y": left_y},
+                    "landmarks": None,
                 },
                 "right": {
                     "visible": True,
                     "wrist": {"x": 0.74, "y": 0.62},
-                    "pinch_distance": round(_lerp(0.86, 0.78, t), 4),
+                    "thumb_tip": {"x": round(0.74 - spread, 4), "y": 0.45},
+                    "index_tip": {"x": round(0.74 + spread, 4), "y": 0.42},
+                    "pinch_distance": pinch_val,
                     "palm_size": 0.18,
+                    "landmarks": None,
                 },
             }
         )
@@ -62,7 +83,8 @@ def build_simulated_sequence(fps: int = 30) -> list[dict[str, Any]]:
     # Phase 2: pinch — right thumb and index pinch smoothly and hold
     for i in range(pinch_frames):
         t = i / max(1, pinch_frames - 1)
-        pinch_val = _lerp(0.76, 0.18, min(1.0, t * 2.5))
+        pinch_val = round(_lerp(0.76, 0.18, min(1.0, t * 2.5)), 4)
+        spread = pinch_val * 0.09
         frames.append(
             {
                 "mode": "simulated",
@@ -70,12 +92,16 @@ def build_simulated_sequence(fps: int = 30) -> list[dict[str, Any]]:
                 "left": {
                     "visible": True,
                     "index_tip": {"x": round(_lerp(0.52, 0.32, t), 4), "y": 0.47},
+                    "landmarks": None,
                 },
                 "right": {
                     "visible": True,
                     "wrist": {"x": 0.74, "y": 0.61},
-                    "pinch_distance": round(pinch_val, 4),
+                    "thumb_tip": {"x": round(0.74 - spread, 4), "y": 0.44},
+                    "index_tip": {"x": round(0.74 + spread, 4), "y": 0.43},
+                    "pinch_distance": pinch_val,
                     "palm_size": 0.18,
+                    "landmarks": None,
                 },
             }
         )
@@ -83,7 +109,8 @@ def build_simulated_sequence(fps: int = 30) -> list[dict[str, Any]]:
     # Phase 3: release — right thumb and index open back up
     for i in range(release_frames):
         t = i / max(1, release_frames - 1)
-        pinch_val = _lerp(0.18, 0.86, t)
+        pinch_val = round(_lerp(0.18, 0.86, t), 4)
+        spread = pinch_val * 0.09
         frames.append(
             {
                 "mode": "simulated",
@@ -91,12 +118,16 @@ def build_simulated_sequence(fps: int = 30) -> list[dict[str, Any]]:
                 "left": {
                     "visible": True,
                     "index_tip": {"x": 0.32, "y": 0.47},
+                    "landmarks": None,
                 },
                 "right": {
                     "visible": True,
                     "wrist": {"x": 0.74, "y": 0.62},
-                    "pinch_distance": round(pinch_val, 4),
+                    "thumb_tip": {"x": round(0.74 - spread, 4), "y": 0.45},
+                    "index_tip": {"x": round(0.74 + spread, 4), "y": 0.42},
+                    "pinch_distance": pinch_val,
                     "palm_size": 0.18,
+                    "landmarks": None,
                 },
             }
         )
@@ -218,9 +249,10 @@ def run_webcam_server(
     port: int = 8765,
     camera_index: int = 0,
     preview: bool = False,
+    stream_video: bool = True,
     model_path: Path = DEFAULT_MODEL_PATH,
 ) -> int:
-    """Run live webcam MediaPipe tracking and stream metrics over localhost WebSocket."""
+    """Run live webcam MediaPipe tracking and stream metrics (+ live camera video) over WebSocket."""
     cap = open_camera(camera_index)
     if not cap.isOpened():
         cap.release()
@@ -274,6 +306,10 @@ def run_webcam_server(
                     break
 
                 metrics, assigned, display_frame = tracker.process_frame(frame, mirror=True)
+                if stream_video and broadcaster.clients:
+                    encoded = encode_camera_frame(display_frame)
+                    if encoded is not None:
+                        metrics["frame"] = encoded
                 broadcaster.publish_threadsafe(metrics)
 
                 if preview:
@@ -304,7 +340,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--preview",
         action="store_true",
-        help="Show mirrored webcam preview with Left and Right labels.",
+        help="Also show a local OpenCV mirrored preview window with Left and Right labels.",
+    )
+    parser.add_argument(
+        "--no-video",
+        action="store_true",
+        help="Disable streaming live webcam frames to the browser UI.",
     )
     parser.add_argument(
         "--simulate",
@@ -349,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         port=args.port,
         camera_index=args.camera,
         preview=args.preview,
+        stream_video=not args.no_video,
         model_path=args.model,
     )
 

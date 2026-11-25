@@ -337,7 +337,8 @@
     return {
       toggle: document.getElementById("guide-toggle"),
       panel: document.getElementById("guide-panel"),
-      close: document.getElementById("guide-close")
+      close: document.getElementById("guide-close"),
+      handGuides: document.getElementById("hand-guides")
     };
   }
 
@@ -347,17 +348,23 @@
   }
 
   function openGuide() {
-    const { toggle, panel } = getGuideElements();
+    const { toggle, panel, handGuides } = getGuideElements();
     if (!toggle || !panel) return;
     panel.hidden = false;
+    if (handGuides) {
+      handGuides.hidden = false;
+    }
     toggle.setAttribute("aria-expanded", "true");
   }
 
   function closeGuide(options) {
-    const { toggle, panel } = getGuideElements();
+    const { toggle, panel, handGuides } = getGuideElements();
     if (!toggle || !panel) return;
     const shouldRestoreFocus = Boolean(options && options.restoreFocus);
     panel.hidden = true;
+    if (handGuides) {
+      handGuides.hidden = true;
+    }
     toggle.setAttribute("aria-expanded", "false");
     if (shouldRestoreFocus) {
       toggle.focus();
@@ -501,6 +508,265 @@
     }
   }
 
+  const HAND_CONNECTIONS = [
+    [0, 1], [1, 2], [2, 3], [3, 4],
+    [0, 5], [5, 6], [6, 7], [7, 8],
+    [5, 9], [9, 10], [10, 11], [11, 12],
+    [9, 13], [13, 14], [14, 15], [15, 16],
+    [13, 17], [17, 18], [18, 19], [19, 20],
+    [0, 17]
+  ];
+
+  let localCameraStream = null;
+  let cameraPreferred = true;
+  let trackerHasVideo = false;
+
+  function updateCameraStageVisibility() {
+    const bed = document.getElementById("loom-bed");
+    const trackerImg = document.getElementById("tracker-camera-feed");
+    const localVideo = document.getElementById("local-camera-video");
+    const camBtn = document.getElementById("camera-toggle");
+
+    const showingTracker = Boolean(cameraPreferred && trackerHasVideo && trackerImg && !trackerImg.hidden);
+    const showingLocal = Boolean(localCameraStream && localVideo && !localVideo.hidden);
+    const active = showingTracker || showingLocal;
+
+    if (bed) {
+      bed.classList.toggle("has-camera", active);
+    }
+    if (camBtn) {
+      camBtn.classList.toggle("is-active", active);
+      camBtn.setAttribute("aria-pressed", active ? "true" : "false");
+      camBtn.textContent = active ? "Camera On" : "Camera";
+    }
+  }
+
+  function releaseLocalCamera() {
+    const localVideo = document.getElementById("local-camera-video");
+    if (localCameraStream) {
+      localCameraStream.getTracks().forEach((track) => track.stop());
+      localCameraStream = null;
+    }
+    if (localVideo) {
+      localVideo.srcObject = null;
+      localVideo.hidden = true;
+    }
+    updateCameraStageVisibility();
+  }
+
+  async function startLocalCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return false;
+    }
+    const localVideo = document.getElementById("local-camera-video");
+    if (!localVideo) return false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 540 } },
+        audio: false
+      });
+      localCameraStream = stream;
+      localVideo.srcObject = stream;
+      localVideo.hidden = false;
+      updateCameraStageVisibility();
+      return true;
+    } catch (_err) {
+      releaseLocalCamera();
+      return false;
+    }
+  }
+
+  function clearHandOverlay() {
+    const canvas = document.getElementById("hand-overlay");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function syncCanvasSize(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.max(1, Math.round(rect.width * dpr));
+    const targetH = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    return { width: rect.width, height: rect.height, dpr };
+  }
+
+  function drawHandOverlay(frame, gestureState) {
+    const canvas = document.getElementById("hand-overlay");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const { width, height, dpr } = syncCanvasSize(canvas);
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    if (!frame) {
+      ctx.restore();
+      return;
+    }
+
+    const drawSkeleton = (landmarks, strokeColor) => {
+      if (!Array.isArray(landmarks) || landmarks.length < 21) return;
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = strokeColor;
+      ctx.beginPath();
+      HAND_CONNECTIONS.forEach(([a, b]) => {
+        const p1 = landmarks[a];
+        const p2 = landmarks[b];
+        if (!p1 || !p2) return;
+        ctx.moveTo(p1[0] * width, p1[1] * height);
+        ctx.lineTo(p2[0] * width, p2[1] * height);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#f6f1e7";
+      landmarks.forEach((p) => {
+        ctx.beginPath();
+        ctx.arc(p[0] * width, p[1] * height, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+
+    const left = frame.left;
+    if (left && left.visible) {
+      drawSkeleton(left.landmarks, "rgba(196, 81, 56, 0.9)");
+      if (left.index_tip) {
+        const lx = left.index_tip.x * width;
+        const ly = left.index_tip.y * height;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 12, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(196, 81, 56, 0.28)";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#f6f1e7";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(lx, ly, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#c45138";
+        ctx.fill();
+      }
+    }
+
+    const right = frame.right;
+    if (right && right.visible) {
+      const isPinched = Boolean(gestureState && gestureState.pinchActive);
+      const pinchColor = isPinched ? "#e6b865" : "rgba(54, 92, 138, 0.92)";
+      drawSkeleton(right.landmarks, pinchColor);
+
+      if (right.thumb_tip && right.index_tip) {
+        const tx = right.thumb_tip.x * width;
+        const ty = right.thumb_tip.y * height;
+        const ix = right.index_tip.x * width;
+        const iy = right.index_tip.y * height;
+
+        ctx.lineWidth = isPinched ? 4 : 2.5;
+        ctx.strokeStyle = isPinched ? "#f4c552" : "#f6f1e7";
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(ix, iy);
+        ctx.stroke();
+
+        [
+          [tx, ty],
+          [ix, iy]
+        ].forEach(([px, py]) => {
+          ctx.beginPath();
+          ctx.arc(px, py, isPinched ? 7 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = isPinched ? "#f4c552" : "#365c8a";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#f6f1e7";
+          ctx.stroke();
+        });
+      }
+
+      if (right.wrist) {
+        const wx = right.wrist.x * width;
+        const wy = right.wrist.y * height;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = "#f6f1e7";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function updateHandGuideHighlights(state) {
+    const guides = document.getElementById("hand-guides");
+    if (!guides) return;
+    guides.querySelectorAll("[data-guide-lane]").forEach((item) => {
+      const lane = Number(item.dataset.guideLane);
+      item.classList.toggle("is-highlighted", state && state.selectedLane === lane);
+    });
+    const pinchItem = guides.querySelector('[data-guide-action="pinch"]');
+    const openItem = guides.querySelector('[data-guide-action="open"]');
+    if (pinchItem && openItem && state) {
+      const hasConnection = state.connectionState === "connected";
+      pinchItem.classList.toggle("is-highlighted", hasConnection && state.pinchActive);
+      openItem.classList.toggle("is-highlighted", hasConnection && !state.pinchActive && !state.requireOpenHand);
+    }
+  }
+
+  function handleTrackerFrame(frame, state) {
+    const trackerImg = document.getElementById("tracker-camera-feed");
+    if (frame && typeof frame.frame === "string" && frame.frame.length > 0) {
+      trackerHasVideo = true;
+      if (trackerImg) {
+        trackerImg.src = `data:image/jpeg;base64,${frame.frame}`;
+        trackerImg.hidden = !cameraPreferred;
+      }
+      updateCameraStageVisibility();
+    } else if (!frame) {
+      trackerHasVideo = false;
+      if (trackerImg) {
+        trackerImg.hidden = true;
+        trackerImg.removeAttribute("src");
+      }
+      updateCameraStageVisibility();
+    }
+
+    drawHandOverlay(frame, state);
+    updateHandGuideHighlights(state);
+  }
+
+  function initCameraControls() {
+    const camBtn = document.getElementById("camera-toggle");
+    const trackerImg = document.getElementById("tracker-camera-feed");
+    if (!camBtn) return;
+
+    camBtn.addEventListener("click", async () => {
+      const trackingOn = Boolean(window.HabiGesture && window.HabiGesture.getState().trackingEnabled);
+      if (trackingOn && trackerHasVideo) {
+        cameraPreferred = !cameraPreferred;
+        if (trackerImg) {
+          trackerImg.hidden = !cameraPreferred;
+        }
+        updateCameraStageVisibility();
+        return;
+      }
+
+      if (localCameraStream) {
+        releaseLocalCamera();
+      } else {
+        cameraPreferred = true;
+        await startLocalCamera();
+      }
+    });
+
+    updateCameraStageVisibility();
+  }
+
   function initTrackingControls() {
     if (!window.HabiGesture) return;
     const toggleBtn = document.getElementById("tracking-toggle");
@@ -512,7 +778,18 @@
 
     window.HabiGesture.onStateChange((state) => {
       updateTrackingUI(state);
+      updateHandGuideHighlights(state);
+      if (!state.trackingEnabled || state.connectionState === "disconnected") {
+        handleTrackerFrame(null, state);
+      }
     });
+
+    if (typeof window.HabiGesture.onFrame === "function") {
+      window.HabiGesture.onFrame((frame, state) => {
+        handleTrackerFrame(frame, state);
+      });
+    }
+
     updateTrackingUI(window.HabiGesture.getState());
   }
 
@@ -521,6 +798,7 @@
     initGuide();
     initSoundButton();
     initSoundControls();
+    initCameraControls();
     initTrackingControls();
     initLanePointerControls();
     initKeyboardControls();
@@ -539,6 +817,8 @@
     startLaneNote,
     stopLaneNote,
     stopAllNotes,
+    startLocalCamera,
+    releaseLocalCamera,
     openGuide,
     closeGuide,
     toggleGuide,
