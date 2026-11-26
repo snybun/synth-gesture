@@ -497,10 +497,12 @@
     }
 
     if (statusText) {
+      const connectedLabel =
+        state.trackingBackend === "browser" ? "Live (Browser)" : "Connected";
       const labels = {
         off: "Off",
         connecting: "Connecting...",
-        connected: "Connected",
+        connected: connectedLabel,
         stale: "No Signal",
         disconnected: "Disconnected"
       };
@@ -527,8 +529,16 @@
     const localVideo = document.getElementById("local-camera-video");
     const camBtn = document.getElementById("camera-toggle");
 
+    const browserTrackerActive = Boolean(
+      window.HabiBrowserTracker && window.HabiBrowserTracker.isRunning()
+    );
     const showingTracker = Boolean(cameraPreferred && trackerHasVideo && trackerImg && !trackerImg.hidden);
-    const showingLocal = Boolean(localCameraStream && localVideo && !localVideo.hidden);
+    const showingLocal = Boolean(
+      cameraPreferred &&
+      (localCameraStream || browserTrackerActive) &&
+      localVideo &&
+      !localVideo.hidden
+    );
     const active = showingTracker || showingLocal;
 
     if (bed) {
@@ -746,11 +756,23 @@
     if (!camBtn) return;
 
     camBtn.addEventListener("click", async () => {
-      const trackingOn = Boolean(window.HabiGesture && window.HabiGesture.getState().trackingEnabled);
+      const trackingState = window.HabiGesture ? window.HabiGesture.getState() : null;
+      const trackingOn = Boolean(trackingState && trackingState.trackingEnabled);
+      const localVideo = document.getElementById("local-camera-video");
+
       if (trackingOn && trackerHasVideo) {
         cameraPreferred = !cameraPreferred;
         if (trackerImg) {
           trackerImg.hidden = !cameraPreferred;
+        }
+        updateCameraStageVisibility();
+        return;
+      }
+
+      if (trackingOn && trackingState.trackingBackend === "browser") {
+        cameraPreferred = !cameraPreferred;
+        if (localVideo) {
+          localVideo.hidden = !cameraPreferred;
         }
         updateCameraStageVisibility();
         return;
@@ -819,6 +841,7 @@
     stopAllNotes,
     startLocalCamera,
     releaseLocalCamera,
+    refreshCameraUI: updateCameraStageVisibility,
     openGuide,
     closeGuide,
     toggleGuide,
