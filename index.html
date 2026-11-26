@@ -3,310 +3,102 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Habi — Two-Hand Gesture Synthesizer</title>
+  <title>Habi — Fullscreen Gesture Chord Synth</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="top-bar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <div class="brand-text">
-          <h1 class="brand-title">Habi</h1>
-          <p class="brand-subtitle">Gesture Loom Synthesizer</p>
-        </div>
+  <div class="stage" id="stage">
+    <video id="camera-video" class="camera-feed camera-feed--mirrored" autoplay playsinline muted></video>
+    <img id="tracker-camera-feed" class="camera-feed" alt="" hidden />
+    <canvas id="hand-overlay" class="hand-overlay" aria-hidden="true"></canvas>
+
+    <div class="camera-fallback" id="camera-fallback" aria-live="polite">
+      <div class="fallback-card">
+        <p class="fallback-title" id="fallback-title">Starting camera &amp; hand tracking…</p>
+        <p class="fallback-hint" id="fallback-hint">Allow camera access to play chords with your hands, or use keys 1–7.</p>
+        <button type="button" id="fallback-retry" class="hud-pill hud-pill--accent" hidden>Enable Camera &amp; Sound</button>
       </div>
+    </div>
 
-      <div class="top-controls">
-        <button
-          type="button"
-          id="sound-toggle"
-          class="sound-button"
-          aria-pressed="false"
-        >
-          <span class="sound-dot" aria-hidden="true"></span>
-          <span class="sound-label">Enable Sound</span>
-        </button>
-
-        <button
-          type="button"
-          id="guide-toggle"
-          class="guide-button"
-          aria-expanded="false"
-          aria-controls="guide-panel"
-        >
-          Guide
-        </button>
-      </div>
-    </header>
-
-    <aside
-      id="guide-panel"
-      class="guide-panel"
-      role="region"
-      aria-label="How to play Habi"
-      hidden
-    >
-      <p class="guide-copy">Move your left hand to choose a note. Pinch your right hand to play.</p>
-      <button
-        type="button"
-        id="guide-close"
-        class="guide-close"
-        aria-label="Close guide"
-      >
-        Close
+    <div class="hud-top-left" role="toolbar" aria-label="Synthesizer controls">
+      <button type="button" id="mode-button" class="hud-pill hud-pill--mode" aria-pressed="false">
+        <span aria-hidden="true">✨</span>
+        <span id="mode-label">enable sound</span>
+        <span aria-hidden="true">✨</span>
       </button>
-    </aside>
 
-    <section class="sound-bar" aria-label="Sound controls">
-      <div class="preset-group" role="group" aria-label="Sound preset">
-        <span class="control-label">Tone</span>
-        <div class="preset-buttons">
-          <button
-            type="button"
-            class="preset-button is-selected"
-            id="preset-cotton"
-            data-preset="cotton"
-            aria-pressed="true"
-          >
-            Cotton
-          </button>
-          <button
-            type="button"
-            class="preset-button"
-            id="preset-copper"
-            data-preset="copper"
-            aria-pressed="false"
-          >
-            Copper
-          </button>
-        </div>
+      <div class="hud-select-wrap">
+        <select id="key-select" class="hud-select" aria-label="Musical key">
+          <option value="A" selected>A</option>
+          <option value="A#">A#</option>
+          <option value="B">B</option>
+          <option value="C">C</option>
+          <option value="C#">C#</option>
+          <option value="D">D</option>
+          <option value="D#">D#</option>
+          <option value="E">E</option>
+          <option value="F">F</option>
+          <option value="F#">F#</option>
+          <option value="G">G</option>
+          <option value="G#">G#</option>
+        </select>
       </div>
 
-      <div class="tracking-group" aria-label="Hand tracking controls">
-        <button
-          type="button"
-          id="tracking-toggle"
-          class="tracking-button"
-          aria-pressed="false"
-        >
-          Start Tracking
-        </button>
-        <button
-          type="button"
-          id="camera-toggle"
-          class="camera-button"
-          aria-pressed="false"
-        >
-          Camera
-        </button>
-        <span
-          id="tracking-status"
-          class="tracking-status is-off"
-          role="status"
-          aria-live="polite"
-        >
-          <span class="tracking-dot" aria-hidden="true"></span>
-          <span class="tracking-status-text">Off</span>
-        </span>
+      <div class="hud-select-wrap">
+        <select id="synth-select" class="hud-select" aria-label="Synth tone">
+          <option value="warm-synth" selected>Warm Synth</option>
+          <option value="cotton-pad">Cotton Pad</option>
+          <option value="copper-pluck">Copper Pluck</option>
+          <option value="electric-keys">Electric Keys</option>
+        </select>
       </div>
 
-      <div class="volume-group">
-        <button
-          type="button"
-          id="mute-toggle"
-          class="mute-button"
-          aria-pressed="false"
-        >
-          Mute
-        </button>
-        <label class="volume-control" for="volume-slider">
-          <span class="control-label">Volume</span>
-          <input
-            type="range"
-            id="volume-slider"
-            class="volume-slider"
-            min="0"
-            max="100"
-            value="80"
-            aria-label="Master volume"
-          />
-          <span class="volume-value" id="volume-value">80%</span>
-        </label>
-      </div>
-    </section>
+      <button type="button" id="guide-toggle" class="hud-pill" aria-expanded="true">
+        Close Guide
+      </button>
+    </div>
 
-    <main class="instrument-stage" aria-label="Habi instrument">
-      <section class="loom-frame" aria-label="Pentatonic weaving loom">
-        <div class="loom-beam loom-beam--top" aria-hidden="true">
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-        </div>
+    <button
+      type="button"
+      id="level-meter"
+      class="level-meter"
+      aria-label="Audio level meter and mute toggle"
+      aria-pressed="false"
+      title="Click to mute or unmute (M)"
+    >
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+      <span class="meter-bar"></span>
+    </button>
 
-        <div class="loom-bed" id="loom-bed">
-          <div class="camera-stage" id="camera-stage" aria-hidden="true">
-            <img id="tracker-camera-feed" class="camera-feed" alt="" hidden />
-            <video id="local-camera-video" class="camera-feed camera-feed--mirrored" autoplay playsinline muted hidden></video>
-            <div class="camera-scrim"></div>
-          </div>
+    <div class="chord-readout" id="chord-readout" role="status" aria-live="polite">--</div>
 
-          <div class="loom-lanes" id="loom-lanes" role="group" aria-label="Five note lanes: C, D, E, G, A">
-            <div class="lane lane--c" data-lane-index="0" data-note="C" data-key="A">
-              <div class="lane-ribbon" aria-hidden="true"></div>
-              <div class="lane-warp" aria-hidden="true"></div>
-              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
-              <div class="lane-label">
-                <span class="lane-note">C</span>
-                <kbd class="lane-key" aria-label="Keyboard key A">A</kbd>
-              </div>
-            </div>
+    <button
+      type="button"
+      id="help-toggle"
+      class="help-button"
+      aria-label="Open controls help"
+      aria-expanded="false"
+      aria-controls="help-popover"
+    >
+      ?
+    </button>
 
-            <div class="lane lane--d" data-lane-index="1" data-note="D" data-key="S">
-              <div class="lane-ribbon" aria-hidden="true"></div>
-              <div class="lane-warp" aria-hidden="true"></div>
-              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
-              <div class="lane-label">
-                <span class="lane-note">D</span>
-                <kbd class="lane-key" aria-label="Keyboard key S">S</kbd>
-              </div>
-            </div>
-
-            <div class="lane lane--e" data-lane-index="2" data-note="E" data-key="D">
-              <div class="lane-ribbon" aria-hidden="true"></div>
-              <div class="lane-warp" aria-hidden="true"></div>
-              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
-              <div class="lane-label">
-                <span class="lane-note">E</span>
-                <kbd class="lane-key" aria-label="Keyboard key D">D</kbd>
-              </div>
-            </div>
-
-            <div class="lane lane--g" data-lane-index="3" data-note="G" data-key="F">
-              <div class="lane-ribbon" aria-hidden="true"></div>
-              <div class="lane-warp" aria-hidden="true"></div>
-              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
-              <div class="lane-label">
-                <span class="lane-note">G</span>
-                <kbd class="lane-key" aria-label="Keyboard key F">F</kbd>
-              </div>
-            </div>
-
-            <div class="lane lane--a" data-lane-index="4" data-note="A" data-key="G">
-              <div class="lane-ribbon" aria-hidden="true"></div>
-              <div class="lane-warp" aria-hidden="true"></div>
-              <div class="lane-thread" aria-hidden="true"><span class="lane-thread-tip"></span></div>
-              <div class="lane-label">
-                <span class="lane-note">A</span>
-                <kbd class="lane-key" aria-label="Keyboard key G">G</kbd>
-              </div>
-            </div>
-          </div>
-
-          <canvas id="hand-overlay" class="hand-overlay" aria-hidden="true"></canvas>
-
-          <div class="hand-guides" id="hand-guides" aria-hidden="true" hidden>
-            <div class="hand-guide hand-guide--left">
-              <div class="hand-guide-title">LEFT HAND</div>
-              <ul class="hand-guide-list">
-                <li class="hand-guide-item" data-guide-lane="4"><span class="guide-swatch lane--a"></span><span>A</span><span class="guide-sub">Key G</span></li>
-                <li class="hand-guide-item" data-guide-lane="3"><span class="guide-swatch lane--g"></span><span>G</span><span class="guide-sub">Key F</span></li>
-                <li class="hand-guide-item" data-guide-lane="2"><span class="guide-swatch lane--e"></span><span>E</span><span class="guide-sub">Key D</span></li>
-                <li class="hand-guide-item" data-guide-lane="1"><span class="guide-swatch lane--d"></span><span>D</span><span class="guide-sub">Key S</span></li>
-                <li class="hand-guide-item" data-guide-lane="0"><span class="guide-swatch lane--c"></span><span>C</span><span class="guide-sub">Key A</span></li>
-              </ul>
-              <div class="hand-guide-footer">Slide index left–right</div>
-            </div>
-
-            <div class="hand-guide hand-guide--right">
-              <div class="hand-guide-title">RIGHT HAND</div>
-              <ul class="hand-guide-list">
-                <li class="hand-guide-item" data-guide-action="pinch"><span class="guide-icon">●</span><span>Pinch</span><span class="guide-sub">Play</span></li>
-                <li class="hand-guide-item" data-guide-action="open"><span class="guide-icon">○</span><span>Open</span><span class="guide-sub">Release</span></li>
-              </ul>
-              <div class="hand-guide-divider">TONE</div>
-              <div class="hand-guide-tone">
-                <span>↑ Bright</span>
-                <span>↓ Warm</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="loom-beam loom-beam--bottom" aria-hidden="true">
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-          <span class="beam-peg"></span>
-        </div>
-      </section>
-    </main>
-
-    <section class="looper-panel" aria-label="Four-bar loop recorder">
-      <div class="looper-header">
-        <div class="looper-transport" role="group" aria-label="Loop transport controls">
-          <button
-            type="button"
-            id="loop-record"
-            class="loop-button loop-button--record"
-            aria-pressed="false"
-          >
-            <span class="record-dot" aria-hidden="true"></span>
-            Record
-          </button>
-          <button
-            type="button"
-            id="loop-stop"
-            class="loop-button"
-            disabled
-          >
-            Stop
-          </button>
-          <button
-            type="button"
-            id="loop-play"
-            class="loop-button loop-button--play"
-            aria-pressed="false"
-            disabled
-          >
-            Play
-          </button>
-          <button
-            type="button"
-            id="loop-clear"
-            class="loop-button"
-            disabled
-          >
-            Clear
-          </button>
-        </div>
-
-        <div class="looper-meta">
-          <span class="looper-tempo">90 BPM · 4/4</span>
-          <span id="loop-status" class="looper-status" role="status" aria-live="polite" data-mode="idle">Ready</span>
-        </div>
-      </div>
-
-      <div class="loop-strip" id="loop-strip" aria-label="Four-bar loop thread strip">
-        <div class="loop-bars" aria-hidden="true">
-          <div class="loop-bar"><span class="loop-bar-label">Bar 1</span></div>
-          <div class="loop-bar"><span class="loop-bar-label">Bar 2</span></div>
-          <div class="loop-bar"><span class="loop-bar-label">Bar 3</span></div>
-          <div class="loop-bar"><span class="loop-bar-label">Bar 4</span></div>
-        </div>
-        <div class="loop-threads" id="loop-threads" aria-label="Recorded note threads"></div>
-        <div class="loop-playhead" id="loop-playhead" aria-hidden="true"></div>
-      </div>
-    </section>
+    <div class="stage-credit" aria-hidden="true">
+      <span id="tracker-badge">habi · camera</span>
+    </div>
   </div>
 
   <script src="audio.js"></script>
   <script src="browser-tracker.js"></script>
   <script src="gesture.js"></script>
-  <script src="looper.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
