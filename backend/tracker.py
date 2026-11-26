@@ -214,6 +214,11 @@ def _round_coord(val: float) -> float:
     return round(max(0.0, min(1.0, float(val))), 4)
 
 
+def _serialize_landmarks(landmarks: Sequence[Any]) -> list[list[float]]:
+    """Serialize 21 normalized hand landmarks as compact [x, y] pairs."""
+    return [[round(max(0.0, min(1.0, float(p.x))), 3), round(max(0.0, min(1.0, float(p.y))), 3)] for p in landmarks]
+
+
 def extract_hand_metrics(
     left_hand: DetectedHand | None,
     right_hand: DetectedHand | None,
@@ -226,6 +231,7 @@ def extract_hand_metrics(
     left_payload: dict[str, Any] = {
         "visible": False,
         "index_tip": None,
+        "landmarks": None,
     }
     if left_hand is not None:
         tip = left_hand.landmarks[INDEX_TIP]
@@ -235,16 +241,22 @@ def extract_hand_metrics(
                 "x": _round_coord(tip.x),
                 "y": _round_coord(tip.y),
             },
+            "landmarks": _serialize_landmarks(left_hand.landmarks),
         }
 
     right_payload: dict[str, Any] = {
         "visible": False,
         "wrist": None,
+        "thumb_tip": None,
+        "index_tip": None,
         "pinch_distance": None,
         "palm_size": None,
+        "landmarks": None,
     }
     if right_hand is not None:
         wrist = right_hand.landmarks[WRIST]
+        thumb_tip = right_hand.landmarks[THUMB_TIP]
+        index_tip = right_hand.landmarks[INDEX_TIP]
         norm_pinch, palm_size = compute_normalized_pinch(right_hand.landmarks)
         right_payload = {
             "visible": True,
@@ -252,8 +264,17 @@ def extract_hand_metrics(
                 "x": _round_coord(wrist.x),
                 "y": _round_coord(wrist.y),
             },
+            "thumb_tip": {
+                "x": _round_coord(thumb_tip.x),
+                "y": _round_coord(thumb_tip.y),
+            },
+            "index_tip": {
+                "x": _round_coord(index_tip.x),
+                "y": _round_coord(index_tip.y),
+            },
             "pinch_distance": round(float(norm_pinch), 4),
             "palm_size": round(float(palm_size), 4),
+            "landmarks": _serialize_landmarks(right_hand.landmarks),
         }
 
     return {

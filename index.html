@@ -92,6 +92,14 @@
         >
           Start Tracking
         </button>
+        <button
+          type="button"
+          id="camera-toggle"
+          class="camera-button"
+          aria-pressed="false"
+        >
+          Camera
+        </button>
         <span
           id="tracking-status"
           class="tracking-status is-off"
@@ -138,7 +146,13 @@
           <span class="beam-peg"></span>
         </div>
 
-        <div class="loom-bed">
+        <div class="loom-bed" id="loom-bed">
+          <div class="camera-stage" id="camera-stage" aria-hidden="true">
+            <img id="tracker-camera-feed" class="camera-feed" alt="" hidden />
+            <video id="local-camera-video" class="camera-feed camera-feed--mirrored" autoplay playsinline muted hidden></video>
+            <div class="camera-scrim"></div>
+          </div>
+
           <div class="loom-lanes" id="loom-lanes" role="group" aria-label="Five note lanes: C, D, E, G, A">
             <div class="lane lane--c" data-lane-index="0" data-note="C" data-key="A">
               <div class="lane-ribbon" aria-hidden="true"></div>
@@ -187,6 +201,35 @@
               <div class="lane-label">
                 <span class="lane-note">A</span>
                 <kbd class="lane-key" aria-label="Keyboard key G">G</kbd>
+              </div>
+            </div>
+          </div>
+
+          <canvas id="hand-overlay" class="hand-overlay" aria-hidden="true"></canvas>
+
+          <div class="hand-guides" id="hand-guides" aria-hidden="true" hidden>
+            <div class="hand-guide hand-guide--left">
+              <div class="hand-guide-title">LEFT HAND</div>
+              <ul class="hand-guide-list">
+                <li class="hand-guide-item" data-guide-lane="4"><span class="guide-swatch lane--a"></span><span>A</span><span class="guide-sub">Key G</span></li>
+                <li class="hand-guide-item" data-guide-lane="3"><span class="guide-swatch lane--g"></span><span>G</span><span class="guide-sub">Key F</span></li>
+                <li class="hand-guide-item" data-guide-lane="2"><span class="guide-swatch lane--e"></span><span>E</span><span class="guide-sub">Key D</span></li>
+                <li class="hand-guide-item" data-guide-lane="1"><span class="guide-swatch lane--d"></span><span>D</span><span class="guide-sub">Key S</span></li>
+                <li class="hand-guide-item" data-guide-lane="0"><span class="guide-swatch lane--c"></span><span>C</span><span class="guide-sub">Key A</span></li>
+              </ul>
+              <div class="hand-guide-footer">Slide index left–right</div>
+            </div>
+
+            <div class="hand-guide hand-guide--right">
+              <div class="hand-guide-title">RIGHT HAND</div>
+              <ul class="hand-guide-list">
+                <li class="hand-guide-item" data-guide-action="pinch"><span class="guide-icon">●</span><span>Pinch</span><span class="guide-sub">Play</span></li>
+                <li class="hand-guide-item" data-guide-action="open"><span class="guide-icon">○</span><span>Open</span><span class="guide-sub">Release</span></li>
+              </ul>
+              <div class="hand-guide-divider">TONE</div>
+              <div class="hand-guide-tone">
+                <span>↑ Bright</span>
+                <span>↓ Warm</span>
               </div>
             </div>
           </div>
@@ -261,6 +304,7 @@
   </div>
 
   <script src="audio.js"></script>
+  <script src="browser-tracker.js"></script>
   <script src="gesture.js"></script>
   <script src="looper.js"></script>
   <script src="app.js"></script>

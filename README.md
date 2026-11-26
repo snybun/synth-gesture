@@ -8,13 +8,16 @@ Habi is a modern weaving-loom synthesizer built with plain HTML, CSS, JavaScript
 
 Run all commands from the repository root (`c:\Users\Mark\Desktop\synthgesture`).
 
-### 1. Start the Frontend
+### 1. Start the Frontend (Works With or Without the Python Server!)
 
 ```powershell
 python -m http.server 8000
 ```
 
-Open **http://localhost:8000** in your browser, click **Enable Sound**, and play immediately with your keyboard (`A`, `S`, `D`, `F`, `G`) or by pressing and holding the colored lanes (`C`, `D`, `E`, `G`, `A`).
+Open **http://localhost:8000** in your browser:
+- Click **Enable Sound** and play immediately with your keyboard (`A`, `S`, `D`, `F`, `G`) or by pressing and holding the colored lanes (`C`, `D`, `E`, `G`, `A`).
+- Click **Start Tracking** — if the Python tracker isn't running, Habi automatically switches to **in-browser webcam + MediaPipe hand tracking** (`Live (Browser)`), showing your mirrored camera right behind the translucent `C D E G A` lanes with no Python backend needed!
+- Click **Guide** to show the floating **LEFT HAND** and **RIGHT HAND** reference cards.
 
 ### 2. First-Time Python Tracker Setup
 

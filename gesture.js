@@ -17,22 +17,25 @@
   const GESTURE_SOURCE_ID = "gesture";
   const DEFAULT_STALE_TIMEOUT_MS = 450;
 
-  function resolveInitialUrl() {
+  function resolveUrlConfig() {
     try {
       const params = new URLSearchParams(window.location.search);
       const override = params.get("ws");
       if (override && /^wss?:\/\//i.test(override)) {
-        return override;
+        return { url: override, explicit: true };
       }
     } catch (_err) {
       // Ignore URL parsing issues.
     }
-    return DEFAULT_WS_URL;
+    return { url: DEFAULT_WS_URL, explicit: false };
   }
 
-  let wsUrl = resolveInitialUrl();
+  const initialUrlConfig = resolveUrlConfig();
+  let wsUrl = initialUrlConfig.url;
+  let explicitWsUrl = initialUrlConfig.explicit;
   let socket = null;
   let trackingEnabled = false;
+  let trackingBackend = "none"; // "none" | "python" | "browser"
   let connectionState = "off"; // "off" | "connecting" | "connected" | "stale" | "disconnected"
   let selectedLane = null;
   let pinchActive = false;
@@ -43,8 +46,20 @@
   let staleTimeoutMs = DEFAULT_STALE_TIMEOUT_MS;
   let staleTimer = null;
   let reconnectTimer = null;
+  let connectProbeTimer = null;
 
   const stateListeners = new Set();
+  const frameListeners = new Set();
+
+  function notifyFrame(frame) {
+    frameListeners.forEach((fn) => {
+      try {
+        fn(frame, getState());
+      } catch (_err) {
+        // Keep gesture loop resilient.
+      }
+    });
+  }
 
   function clamp01(value) {
     return Math.max(0, Math.min(1, Number(value)));
@@ -99,6 +114,7 @@
     return {
       url: wsUrl,
       trackingEnabled,
+      trackingBackend,
       connectionState,
       selectedLane,
       pinchActive,
@@ -198,6 +214,7 @@
         connectionState = "stale";
       }
     }
+    notifyFrame(null);
   }
 
   function armStaleWatchdog() {
@@ -216,7 +233,10 @@
 
     if (dataStale) {
       dataStale = false;
-      if (trackingEnabled && socket && socket.readyState === WebSocket.OPEN) {
+      if (
+        trackingEnabled &&
+        (trackingBackend === "browser" || (socket && socket.readyState === WebSocket.OPEN))
+      ) {
         connectionState = "connected";
       }
     }
@@ -246,7 +266,14 @@
     // If either hand disappears, immediately release the gesture note and
     // require an open right hand before accepting a new pinch on return.
     if (!leftVisible || !rightVisible) {
-      handleTrackingInterruption({ clearSelection: !leftVisible, markStale: false });
+      pinchActive = false;
+      requireOpenHand = true;
+      releaseGestureNote();
+      applyBrightness(NEUTRAL_BRIGHTNESS);
+      if (!leftVisible) {
+        setSelectedLane(null);
+      }
+      notifyFrame(frame);
       notify();
       return;
     }
@@ -265,6 +292,7 @@
     }
 
     syncGestureNote();
+    notifyFrame(frame);
     notify();
   }
 
@@ -279,9 +307,66 @@
     }, 1500);
   }
 
+  function clearConnectProbeTimer() {
+    if (connectProbeTimer !== null) {
+      window.clearTimeout(connectProbeTimer);
+      connectProbeTimer = null;
+    }
+  }
+
+  function stopBrowserTracker() {
+    if (window.HabiBrowserTracker && window.HabiBrowserTracker.isRunning()) {
+      window.HabiBrowserTracker.stop();
+    }
+    if (trackingBackend === "browser") {
+      trackingBackend = "none";
+    }
+  }
+
+  async function startBrowserFallback() {
+    if (!trackingEnabled) return false;
+    if (!window.HabiBrowserTracker || !window.HabiBrowserTracker.isSupported()) {
+      return false;
+    }
+
+    closeSocket();
+    trackingBackend = "browser";
+    connectionState = "connecting";
+    requireOpenHand = true;
+    dataStale = false;
+    notify();
+
+    try {
+      const started = await window.HabiBrowserTracker.start({
+        onFrame: (frame) => {
+          if (!trackingEnabled || trackingBackend !== "browser") return;
+          if (connectionState !== "connected") {
+            connectionState = "connected";
+          }
+          processFrame(frame);
+        }
+      });
+      if (started && trackingEnabled && trackingBackend === "browser") {
+        connectionState = "connected";
+        notify();
+        return true;
+      }
+      return false;
+    } catch (_err) {
+      trackingBackend = "none";
+      if (trackingEnabled) {
+        connectionState = "disconnected";
+        notify();
+        scheduleReconnect();
+      }
+      return false;
+    }
+  }
+
   function closeSocket() {
     clearReconnectTimer();
     clearStaleTimer();
+    clearConnectProbeTimer();
     if (!socket) return;
     const oldSocket = socket;
     socket = null;
@@ -296,10 +381,13 @@
     }
   }
 
-  function openSocket() {
+  function openSocket(options) {
+    const allowBrowserFallback = Boolean(options && options.allowBrowserFallback);
     closeSocket();
+    stopBrowserTracker();
     dataStale = false;
     requireOpenHand = true;
+    trackingBackend = "python";
     connectionState = "connecting";
     notify();
 
@@ -307,6 +395,11 @@
     try {
       ws = new WebSocket(wsUrl);
     } catch (_err) {
+      trackingBackend = "none";
+      if (allowBrowserFallback) {
+        startBrowserFallback();
+        return;
+      }
       connectionState = "disconnected";
       notify();
       scheduleReconnect();
@@ -314,9 +407,22 @@
     }
 
     socket = ws;
+    let opened = false;
+
+    if (allowBrowserFallback) {
+      connectProbeTimer = window.setTimeout(() => {
+        connectProbeTimer = null;
+        if (!opened && trackingEnabled && socket === ws) {
+          startBrowserFallback();
+        }
+      }, 750);
+    }
 
     ws.onopen = () => {
       if (socket !== ws || !trackingEnabled) return;
+      opened = true;
+      clearConnectProbeTimer();
+      trackingBackend = "python";
       dataStale = false;
       requireOpenHand = true;
       connectionState = "connected";
@@ -335,15 +441,24 @@
     };
 
     ws.onerror = () => {
-      // onclose handles status transition and retry cleanly.
+      // onclose handles status transition and fallback/retry cleanly.
     };
 
     ws.onclose = () => {
-      if (socket === ws) {
+      const wasCurrent = socket === ws;
+      if (wasCurrent) {
         socket = null;
       }
+      clearConnectProbeTimer();
       clearStaleTimer();
       dataStale = false;
+
+      if (!opened && allowBrowserFallback && trackingEnabled && wasCurrent) {
+        startBrowserFallback();
+        return;
+      }
+
+      trackingBackend = "none";
       handleTrackingInterruption({ clearSelection: true, markStale: false });
       if (trackingEnabled) {
         connectionState = "disconnected";
@@ -358,13 +473,18 @@
 
   function startTracking() {
     if (trackingEnabled) return;
+    if (window.Habi && typeof window.Habi.releaseLocalCamera === "function") {
+      window.Habi.releaseLocalCamera();
+    }
     trackingEnabled = true;
-    openSocket();
+    openSocket({ allowBrowserFallback: !explicitWsUrl });
   }
 
   function stopTracking() {
     trackingEnabled = false;
     closeSocket();
+    stopBrowserTracker();
+    trackingBackend = "none";
     dataStale = false;
     handleTrackingInterruption({ clearSelection: true, markStale: false });
     connectionState = "off";
@@ -389,8 +509,9 @@
   function setUrl(nextUrl) {
     if (typeof nextUrl !== "string" || !/^wss?:\/\//i.test(nextUrl)) return false;
     wsUrl = nextUrl;
+    explicitWsUrl = true;
     if (trackingEnabled) {
-      openSocket();
+      openSocket({ allowBrowserFallback: false });
     } else {
       notify();
     }
@@ -400,6 +521,11 @@
   function onStateChange(listener) {
     stateListeners.add(listener);
     return () => stateListeners.delete(listener);
+  }
+
+  function onFrame(listener) {
+    frameListeners.add(listener);
+    return () => frameListeners.delete(listener);
   }
 
   window.HabiGesture = {
@@ -419,6 +545,7 @@
     toggleTracking,
     releaseGestureNote,
     processFrame,
-    onStateChange
+    onStateChange,
+    onFrame
   };
 })();
