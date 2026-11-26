@@ -521,3 +521,68 @@ body {
   font-size: 0.76rem;
   font-weight: 700;
 }
+
+@media (max-width: 640px) {
+  .hud-top-left {
+    top: 10px;
+    left: 10px;
+    gap: 6px;
+  }
+
+  .hud-pill,
+  .hud-select {
+    font-size: 0.72rem;
+    padding: 6px 10px;
+  }
+
+  .hud-select {
+    padding-right: 22px;
+  }
+
+  .level-meter {
+    top: 10px;
+    right: 10px;
+    width: 50px;
+    gap: 3px;
+  }
+
+  .meter-bar {
+    height: 4px;
+  }
+
+  .hand-sidebar {
+    width: 132px;
+    padding: 9px 8px;
+  }
+
+  .hand-sidebar--left {
+    top: 146px;
+    left: 10px;
+  }
+
+  .hand-sidebar--right {
+    top: 112px;
+    right: 10px;
+  }
+
+  .guide-row {
+    padding: 4px 6px;
+    font-size: 0.74rem;
+    gap: 6px;
+  }
+
+  .guide-row--right {
+    gap: 8px;
+  }
+
+  .hand-glyph {
+    width: 20px;
+    height: 20px;
+    font-size: 0.98rem;
+  }
+
+  .split-item {
+    font-size: 0.66rem;
+    padding: 4px 2px;
+  }
+}
