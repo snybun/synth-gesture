@@ -12,6 +12,88 @@
 
   let guideOpen = true;
   let trackerHasVideo = false;
+  let meterRafId = null;
+  let smoothedLevel = 0;
+
+  function updateGuideHighlights(state) {
+    if (!state) return;
+
+    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+      const deg = Number(row.dataset.degree);
+      const active = state.degree === deg;
+      row.classList.toggle("is-active", active);
+      row.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    const minorBtn = document.getElementById("quality-minor");
+    const majorBtn = document.getElementById("quality-major");
+    if (minorBtn && majorBtn) {
+      minorBtn.classList.toggle("is-active", state.quality === "minor");
+      minorBtn.setAttribute("aria-pressed", state.quality === "minor" ? "true" : "false");
+      majorBtn.classList.toggle("is-active", state.quality === "major");
+      majorBtn.setAttribute("aria-pressed", state.quality === "major" ? "true" : "false");
+    }
+
+    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
+      const active = row.dataset.voicing === state.voicing;
+      row.classList.toggle("is-active", active);
+      row.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    const lowBtn = document.getElementById("octave-low");
+    const highBtn = document.getElementById("octave-high");
+    if (lowBtn && highBtn) {
+      lowBtn.classList.toggle("is-active", state.octave === "low");
+      lowBtn.setAttribute("aria-pressed", state.octave === "low" ? "true" : "false");
+      highBtn.classList.toggle("is-active", state.octave === "high");
+      highBtn.setAttribute("aria-pressed", state.octave === "high" ? "true" : "false");
+    }
+
+    const readout = document.getElementById("chord-readout");
+    if (readout) {
+      readout.textContent = state.chordLabel || "--";
+      readout.classList.toggle("is-playing", state.degree !== null);
+    }
+  }
+
+  function updateMuteMeterUI() {
+    const meter = document.getElementById("level-meter");
+    if (!meter || !window.HabiAudio) return;
+    const muted = window.HabiAudio.isMuted();
+    meter.classList.toggle("is-muted", muted);
+    meter.setAttribute("aria-pressed", muted ? "true" : "false");
+  }
+
+  function startLevelMeterLoop() {
+    if (meterRafId !== null) return;
+    const meter = document.getElementById("level-meter");
+    if (!meter) return;
+    const bars = Array.from(meter.querySelectorAll(".meter-bar"));
+    const total = bars.length;
+
+    const tick = () => {
+      const raw = window.HabiAudio ? window.HabiAudio.getAudioLevel() : 0;
+      const activeFallback =
+        window.HabiAudio &&
+        !window.HabiAudio.isMuted() &&
+        window.HabiAudio.getActiveVoiceCount() > 0
+          ? 0.25
+          : 0;
+      const target = Math.max(raw, activeFallback);
+      smoothedLevel = target > smoothedLevel ? target : smoothedLevel * 0.84 + target * 0.16;
+
+      const litCount = Math.round(smoothedLevel * total);
+      bars.forEach((bar, idx) => {
+        // Light from bottom bar (index total-1) upward to index 0
+        const fromBottom = total - 1 - idx;
+        bar.classList.toggle("is-lit", fromBottom < litCount);
+      });
+
+      meterRafId = window.requestAnimationFrame(tick);
+    };
+
+    meterRafId = window.requestAnimationFrame(tick);
+  }
 
   function syncCanvasSize(canvas) {
     const rect = canvas.getBoundingClientRect();
@@ -215,6 +297,23 @@
       });
     }
 
+    const levelMeter = document.getElementById("level-meter");
+    if (levelMeter) {
+      levelMeter.addEventListener("click", () => {
+        if (window.HabiAudio) {
+          window.HabiAudio.toggleMute();
+          updateMuteMeterUI();
+        }
+      });
+    }
+
+    if (window.HabiAudio) {
+      window.HabiAudio.onStateChange(() => {
+        updateSoundButton();
+        updateMuteMeterUI();
+      });
+    }
+
     // Unlock Web Audio cleanly on first pointer/keyboard interaction
     const autoUnlock = () => {
       unlockAudio();
@@ -250,16 +349,20 @@
       refreshCameraUI();
     });
 
-    window.HabiGesture.onStateChange(() => {
+    window.HabiGesture.onStateChange((state) => {
+      updateGuideHighlights(state);
       refreshCameraUI();
     });
 
+    updateGuideHighlights(window.HabiGesture.getState());
     window.HabiGesture.startTracking();
   }
 
   function init() {
     initControls();
     initTrackerBridge();
+    startLevelMeterLoop();
+    updateMuteMeterUI();
     refreshCameraUI();
   }
 
