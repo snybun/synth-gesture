@@ -1,515 +1,6 @@
 (function () {
   "use strict";
 
-  const LANES = [
-    { index: 0, note: "C", label: "C4", frequency: 261.63, key: "A", className: "lane--c" },
-    { index: 1, note: "D", label: "D4", frequency: 293.66, key: "S", className: "lane--d" },
-    { index: 2, note: "E", label: "E4", frequency: 329.63, key: "D", className: "lane--e" },
-    { index: 3, note: "G", label: "G4", frequency: 392.0, key: "F", className: "lane--g" },
-    { index: 4, note: "A", label: "A4", frequency: 440.0, key: "G", className: "lane--a" }
-  ];
-
-  const KEY_TO_LANE = {
-    KeyA: 0,
-    KeyS: 1,
-    KeyD: 2,
-    KeyF: 3,
-    KeyG: 4,
-    A: 0,
-    S: 1,
-    D: 2,
-    F: 3,
-    G: 4
-  };
-
-  const laneHoldSources = LANES.map(() => new Set());
-  const activePointers = new Map();
-  const activeKeys = new Set();
-
-  const threadProgress = LANES.map(() => 0);
-  const THREAD_GROW_SECONDS = 1.25;
-  const THREAD_RETRACT_SECONDS = 0.24;
-  let threadAnimationId = null;
-  let lastThreadFrameTime = 0;
-
-  function getLaneElements() {
-    return Array.from(document.querySelectorAll("#loom-lanes .lane"));
-  }
-
-  function applyThreadVisual(laneEl, progress) {
-    if (!laneEl) return;
-    const clamped = Math.max(0, Math.min(1, progress));
-    laneEl.style.setProperty("--thread-progress", clamped.toFixed(4));
-    laneEl.style.setProperty("--thread-opacity", clamped > 0.005 ? "1" : "0");
-    laneEl.dataset.threadProgress = clamped.toFixed(3);
-  }
-
-  function stepThreadAnimation(timestamp) {
-    if (!lastThreadFrameTime) {
-      lastThreadFrameTime = timestamp;
-    }
-    const dt = Math.min(0.1, Math.max(0.001, (timestamp - lastThreadFrameTime) / 1000));
-    lastThreadFrameTime = timestamp;
-
-    const laneElements = getLaneElements();
-    let keepAnimating = false;
-
-    for (let i = 0; i < LANES.length; i += 1) {
-      const isPlaying = laneHoldSources[i].size > 0;
-      if (isPlaying) {
-        const next = Math.min(1, threadProgress[i] + dt / THREAD_GROW_SECONDS);
-        threadProgress[i] = Math.max(next, 0.08);
-        if (threadProgress[i] < 1) {
-          keepAnimating = true;
-        }
-      } else if (threadProgress[i] > 0) {
-        threadProgress[i] = Math.max(0, threadProgress[i] - dt / THREAD_RETRACT_SECONDS);
-        if (threadProgress[i] > 0) {
-          keepAnimating = true;
-        }
-      }
-      applyThreadVisual(laneElements[i], threadProgress[i]);
-    }
-
-    if (keepAnimating) {
-      threadAnimationId = window.requestAnimationFrame(stepThreadAnimation);
-    } else {
-      threadAnimationId = null;
-      lastThreadFrameTime = 0;
-    }
-  }
-
-  function ensureThreadAnimation() {
-    if (threadAnimationId !== null) return;
-    lastThreadFrameTime = 0;
-    threadAnimationId = window.requestAnimationFrame(stepThreadAnimation);
-  }
-
-  function updateLaneVisual(index) {
-    const laneEl = getLaneElements()[index];
-    if (!laneEl) return;
-    const isPlaying = laneHoldSources[index].size > 0;
-    laneEl.classList.toggle("is-active", isPlaying);
-    if (isPlaying && threadProgress[index] < 0.08) {
-      threadProgress[index] = 0.08;
-      applyThreadVisual(laneEl, threadProgress[index]);
-    }
-    ensureThreadAnimation();
-  }
-
-  let selectedLaneIndex = null;
-
-  function setSelectedLane(index) {
-    const normalized =
-      typeof index === "number" && index >= 0 && index < LANES.length ? index : null;
-    selectedLaneIndex = normalized;
-    const laneElements = getLaneElements();
-    laneElements.forEach((el, idx) => {
-      const isSelected = normalized === idx;
-      el.classList.toggle("is-selected", isSelected);
-      el.dataset.selected = isSelected ? "true" : "false";
-    });
-  }
-
-  function getSelectedLane() {
-    return selectedLaneIndex;
-  }
-
-  function setActiveLane(index) {
-    const laneElements = getLaneElements();
-    laneElements.forEach((el, idx) => {
-      el.classList.toggle("is-active", idx === index);
-    });
-  }
-
-  function clearActiveLane() {
-    getLaneElements().forEach((el) => {
-      el.classList.remove("is-active");
-    });
-  }
-
-  function startLaneNote(laneIndex, sourceId) {
-    if (laneIndex < 0 || laneIndex >= LANES.length) return false;
-    const voiceId = `${sourceId}:lane:${laneIndex}`;
-    const sources = laneHoldSources[laneIndex];
-    if (sources.has(voiceId)) return false;
-
-    sources.add(voiceId);
-    updateLaneVisual(laneIndex);
-
-    if (window.HabiAudio) {
-      window.HabiAudio.startNote(laneIndex, voiceId);
-    }
-    if (window.HabiLooper && typeof window.HabiLooper.onNoteStart === "function") {
-      window.HabiLooper.onNoteStart(laneIndex, sourceId);
-    }
-    return true;
-  }
-
-  function stopLaneNote(laneIndex, sourceId) {
-    if (laneIndex < 0 || laneIndex >= LANES.length) return false;
-    const voiceId = `${sourceId}:lane:${laneIndex}`;
-    const sources = laneHoldSources[laneIndex];
-    if (!sources.has(voiceId)) return false;
-
-    sources.delete(voiceId);
-    updateLaneVisual(laneIndex);
-
-    if (window.HabiAudio) {
-      window.HabiAudio.stopNote(voiceId);
-    }
-    if (window.HabiLooper && typeof window.HabiLooper.onNoteStop === "function") {
-      window.HabiLooper.onNoteStop(laneIndex, sourceId);
-    }
-    return true;
-  }
-
-  function stopAllNotes() {
-    activePointers.clear();
-    activeKeys.clear();
-    if (window.HabiGesture && typeof window.HabiGesture.releaseGestureNote === "function") {
-      window.HabiGesture.releaseGestureNote();
-    }
-    laneHoldSources.forEach((sources, idx) => {
-      sources.clear();
-      updateLaneVisual(idx);
-    });
-    if (window.HabiLooper && typeof window.HabiLooper.closeAllOpenNotes === "function") {
-      window.HabiLooper.closeAllOpenNotes();
-    }
-    if (window.HabiAudio) {
-      window.HabiAudio.stopAll();
-    }
-  }
-
-  function isEditableTarget(target) {
-    if (!target || !(target instanceof Element)) return false;
-    const tag = target.tagName;
-    if (tag === "INPUT") {
-      const nonTextTypes = ["range", "button", "checkbox", "radio", "submit", "reset"];
-      return !nonTextTypes.includes((target.getAttribute("type") || "").toLowerCase());
-    }
-    return tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
-  }
-
-  function resolveLaneFromKeyEvent(event) {
-    if (event.code && KEY_TO_LANE[event.code] !== undefined) {
-      return KEY_TO_LANE[event.code];
-    }
-    if (event.key) {
-      const upper = event.key.toUpperCase();
-      if (KEY_TO_LANE[upper] !== undefined) {
-        return KEY_TO_LANE[upper];
-      }
-    }
-    return -1;
-  }
-
-  function initKeyboardControls() {
-    window.addEventListener("keydown", (event) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-
-      const laneIndex = resolveLaneFromKeyEvent(event);
-      if (laneIndex === -1) return;
-
-      if (event.repeat || activeKeys.has(laneIndex)) {
-        return;
-      }
-
-      activeKeys.add(laneIndex);
-      startLaneNote(laneIndex, "key");
-    });
-
-    window.addEventListener("keyup", (event) => {
-      const laneIndex = resolveLaneFromKeyEvent(event);
-      if (laneIndex === -1) return;
-      if (!activeKeys.has(laneIndex)) return;
-
-      activeKeys.delete(laneIndex);
-      stopLaneNote(laneIndex, "key");
-    });
-
-    window.addEventListener("blur", () => {
-      stopAllNotes();
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        stopAllNotes();
-      }
-    });
-  }
-
-  function updateSoundButtonUI() {
-    const button = document.getElementById("sound-toggle");
-    if (!button || !window.HabiAudio) return;
-    const enabled = window.HabiAudio.isEnabled();
-    button.classList.toggle("is-enabled", enabled);
-    button.setAttribute("aria-pressed", enabled ? "true" : "false");
-    const label = button.querySelector(".sound-label");
-    if (label) {
-      label.textContent = enabled ? "Sound On" : "Enable Sound";
-    }
-  }
-
-  function initSoundButton() {
-    const button = document.getElementById("sound-toggle");
-    if (!button || !window.HabiAudio) return;
-
-    button.addEventListener("click", async () => {
-      await window.HabiAudio.enable();
-      updateSoundButtonUI();
-    });
-
-    window.HabiAudio.onStateChange(() => {
-      updateSoundButtonUI();
-    });
-    updateSoundButtonUI();
-  }
-
-  function initLanePointerControls() {
-    const laneElements = getLaneElements();
-
-    function releasePointer(pointerId) {
-      const laneIndex = activePointers.get(pointerId);
-      if (laneIndex === undefined) return;
-      activePointers.delete(pointerId);
-      stopLaneNote(laneIndex, `pointer:${pointerId}`);
-    }
-
-    laneElements.forEach((laneEl, laneIndex) => {
-      laneEl.addEventListener("pointerdown", (event) => {
-        if (event.button !== undefined && event.button !== 0 && event.pointerType === "mouse") {
-          return;
-        }
-        event.preventDefault();
-        if (activePointers.has(event.pointerId)) {
-          releasePointer(event.pointerId);
-        }
-        activePointers.set(event.pointerId, laneIndex);
-        try {
-          laneEl.setPointerCapture(event.pointerId);
-        } catch (_err) {
-          // Synthetic events may not have an active pointer to capture.
-        }
-        startLaneNote(laneIndex, `pointer:${event.pointerId}`);
-      });
-
-      laneEl.addEventListener("pointerup", (event) => {
-        releasePointer(event.pointerId);
-      });
-
-      laneEl.addEventListener("pointercancel", (event) => {
-        releasePointer(event.pointerId);
-      });
-
-      laneEl.addEventListener("lostpointercapture", (event) => {
-        releasePointer(event.pointerId);
-      });
-    });
-
-    window.addEventListener("pointerup", (event) => {
-      releasePointer(event.pointerId);
-    });
-
-    window.addEventListener("pointercancel", (event) => {
-      releasePointer(event.pointerId);
-    });
-  }
-
-  function initLoom() {
-    const container = document.getElementById("loom-lanes");
-    if (!container) return;
-
-    const existingLanes = getLaneElements();
-    if (existingLanes.length === LANES.length) {
-      existingLanes.forEach((el, idx) => {
-        const lane = LANES[idx];
-        el.dataset.laneIndex = String(lane.index);
-        el.dataset.note = lane.note;
-        el.dataset.key = lane.key;
-      });
-    }
-  }
-
-  function getGuideElements() {
-    return {
-      toggle: document.getElementById("guide-toggle"),
-      panel: document.getElementById("guide-panel"),
-      close: document.getElementById("guide-close"),
-      handGuides: document.getElementById("hand-guides")
-    };
-  }
-
-  function isGuideOpen() {
-    const { panel } = getGuideElements();
-    return Boolean(panel && !panel.hidden);
-  }
-
-  function openGuide() {
-    const { toggle, panel, handGuides } = getGuideElements();
-    if (!toggle || !panel) return;
-    panel.hidden = false;
-    if (handGuides) {
-      handGuides.hidden = false;
-    }
-    toggle.setAttribute("aria-expanded", "true");
-  }
-
-  function closeGuide(options) {
-    const { toggle, panel, handGuides } = getGuideElements();
-    if (!toggle || !panel) return;
-    const shouldRestoreFocus = Boolean(options && options.restoreFocus);
-    panel.hidden = true;
-    if (handGuides) {
-      handGuides.hidden = true;
-    }
-    toggle.setAttribute("aria-expanded", "false");
-    if (shouldRestoreFocus) {
-      toggle.focus();
-    }
-  }
-
-  function toggleGuide() {
-    if (isGuideOpen()) {
-      closeGuide();
-    } else {
-      openGuide();
-    }
-  }
-
-  function initGuide() {
-    const { toggle, panel, close } = getGuideElements();
-    if (!toggle || !panel) return;
-
-    toggle.addEventListener("click", () => {
-      toggleGuide();
-    });
-
-    if (close) {
-      close.addEventListener("click", () => {
-        closeGuide({ restoreFocus: true });
-      });
-    }
-
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && isGuideOpen()) {
-        event.preventDefault();
-        closeGuide({ restoreFocus: true });
-      }
-    });
-  }
-
-  function updateSoundControlsUI() {
-    if (!window.HabiAudio) return;
-
-    const currentPreset = window.HabiAudio.getPreset();
-    document.querySelectorAll(".preset-button").forEach((btn) => {
-      const selected = btn.dataset.preset === currentPreset;
-      btn.classList.toggle("is-selected", selected);
-      btn.setAttribute("aria-pressed", selected ? "true" : "false");
-    });
-
-    const muteBtn = document.getElementById("mute-toggle");
-    const slider = document.getElementById("volume-slider");
-    const valueEl = document.getElementById("volume-value");
-    const muted = window.HabiAudio.isMuted();
-    const volumePct = Math.round(window.HabiAudio.getVolume() * 100);
-
-    if (muteBtn) {
-      muteBtn.classList.toggle("is-muted", muted);
-      muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
-      muteBtn.textContent = muted ? "Muted" : "Mute";
-    }
-
-    if (slider) {
-      if (Number(slider.value) !== volumePct) {
-        slider.value = String(volumePct);
-      }
-      slider.classList.toggle("is-muted", muted);
-    }
-
-    if (valueEl) {
-      valueEl.textContent = muted ? "0%" : `${volumePct}%`;
-    }
-  }
-
-  function initSoundControls() {
-    if (!window.HabiAudio) return;
-
-    document.querySelectorAll(".preset-button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const presetId = btn.dataset.preset;
-        if (presetId) {
-          window.HabiAudio.setPreset(presetId);
-          updateSoundControlsUI();
-        }
-      });
-    });
-
-    const muteBtn = document.getElementById("mute-toggle");
-    if (muteBtn) {
-      muteBtn.addEventListener("click", () => {
-        window.HabiAudio.toggleMute();
-        updateSoundControlsUI();
-      });
-    }
-
-    const slider = document.getElementById("volume-slider");
-    if (slider) {
-      slider.addEventListener("input", () => {
-        const vol = Number(slider.value) / 100;
-        window.HabiAudio.setVolume(vol);
-        updateSoundControlsUI();
-      });
-    }
-
-    window.HabiAudio.onStateChange(() => {
-      updateSoundControlsUI();
-    });
-
-    updateSoundControlsUI();
-  }
-
-  function updateTrackingUI(state) {
-    const toggleBtn = document.getElementById("tracking-toggle");
-    const statusEl = document.getElementById("tracking-status");
-    const statusText = statusEl ? statusEl.querySelector(".tracking-status-text") : null;
-    if (!state) return;
-
-    if (toggleBtn) {
-      toggleBtn.classList.toggle("is-active", state.trackingEnabled);
-      toggleBtn.setAttribute("aria-pressed", state.trackingEnabled ? "true" : "false");
-      toggleBtn.textContent = state.trackingEnabled ? "Stop Tracking" : "Start Tracking";
-    }
-
-    if (statusEl) {
-      statusEl.classList.remove(
-        "is-off",
-        "is-connecting",
-        "is-connected",
-        "is-stale",
-        "is-disconnected"
-      );
-      statusEl.classList.add(`is-${state.connectionState}`);
-      statusEl.dataset.state = state.connectionState;
-    }
-
-    if (statusText) {
-      const connectedLabel =
-        state.trackingBackend === "browser" ? "Live (Browser)" : "Connected";
-      const labels = {
-        off: "Off",
-        connecting: "Connecting...",
-        connected: connectedLabel,
-        stale: "No Signal",
-        disconnected: "Disconnected"
-      };
-      statusText.textContent = labels[state.connectionState] || state.connectionState;
-    }
-  }
-
   const HAND_CONNECTIONS = [
     [0, 1], [1, 2], [2, 3], [3, 4],
     [0, 5], [5, 6], [6, 7], [7, 8],
@@ -519,94 +10,104 @@
     [0, 17]
   ];
 
-  let localCameraStream = null;
-  let cameraPreferred = true;
+  let guideOpen = true;
   let trackerHasVideo = false;
+  let meterRafId = null;
+  let smoothedLevel = 0;
 
-  function updateCameraStageVisibility() {
-    const bed = document.getElementById("loom-bed");
-    const trackerImg = document.getElementById("tracker-camera-feed");
-    const localVideo = document.getElementById("local-camera-video");
-    const camBtn = document.getElementById("camera-toggle");
+  function updateGuideHighlights(state) {
+    if (!state) return;
 
-    const browserTrackerActive = Boolean(
-      window.HabiBrowserTracker && window.HabiBrowserTracker.isRunning()
-    );
-    const showingTracker = Boolean(cameraPreferred && trackerHasVideo && trackerImg && !trackerImg.hidden);
-    const showingLocal = Boolean(
-      cameraPreferred &&
-      (localCameraStream || browserTrackerActive) &&
-      localVideo &&
-      !localVideo.hidden
-    );
-    const active = showingTracker || showingLocal;
+    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+      const deg = Number(row.dataset.degree);
+      const active = state.degree === deg;
+      row.classList.toggle("is-active", active);
+      row.setAttribute("aria-pressed", active ? "true" : "false");
+    });
 
-    if (bed) {
-      bed.classList.toggle("has-camera", active);
+    const minorBtn = document.getElementById("quality-minor");
+    const majorBtn = document.getElementById("quality-major");
+    if (minorBtn && majorBtn) {
+      minorBtn.classList.toggle("is-active", state.quality === "minor");
+      minorBtn.setAttribute("aria-pressed", state.quality === "minor" ? "true" : "false");
+      majorBtn.classList.toggle("is-active", state.quality === "major");
+      majorBtn.setAttribute("aria-pressed", state.quality === "major" ? "true" : "false");
     }
-    if (camBtn) {
-      camBtn.classList.toggle("is-active", active);
-      camBtn.setAttribute("aria-pressed", active ? "true" : "false");
-      camBtn.textContent = active ? "Camera On" : "Camera";
+
+    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
+      const active = row.dataset.voicing === state.voicing;
+      row.classList.toggle("is-active", active);
+      row.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    const lowBtn = document.getElementById("octave-low");
+    const highBtn = document.getElementById("octave-high");
+    if (lowBtn && highBtn) {
+      lowBtn.classList.toggle("is-active", state.octave === "low");
+      lowBtn.setAttribute("aria-pressed", state.octave === "low" ? "true" : "false");
+      highBtn.classList.toggle("is-active", state.octave === "high");
+      highBtn.setAttribute("aria-pressed", state.octave === "high" ? "true" : "false");
+    }
+
+    const readout = document.getElementById("chord-readout");
+    if (readout) {
+      readout.textContent = state.chordLabel || "--";
+      readout.classList.toggle("is-playing", state.degree !== null);
     }
   }
 
-  function releaseLocalCamera() {
-    const localVideo = document.getElementById("local-camera-video");
-    if (localCameraStream) {
-      localCameraStream.getTracks().forEach((track) => track.stop());
-      localCameraStream = null;
-    }
-    if (localVideo) {
-      localVideo.srcObject = null;
-      localVideo.hidden = true;
-    }
-    updateCameraStageVisibility();
+  function updateMuteMeterUI() {
+    const meter = document.getElementById("level-meter");
+    if (!meter || !window.HabiAudio) return;
+    const muted = window.HabiAudio.isMuted();
+    meter.classList.toggle("is-muted", muted);
+    meter.setAttribute("aria-pressed", muted ? "true" : "false");
   }
 
-  async function startLocalCamera() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return false;
-    }
-    const localVideo = document.getElementById("local-camera-video");
-    if (!localVideo) return false;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 540 } },
-        audio: false
+  function startLevelMeterLoop() {
+    if (meterRafId !== null) return;
+    const meter = document.getElementById("level-meter");
+    if (!meter) return;
+    const bars = Array.from(meter.querySelectorAll(".meter-bar"));
+    const total = bars.length;
+
+    const tick = () => {
+      const raw = window.HabiAudio ? window.HabiAudio.getAudioLevel() : 0;
+      const activeFallback =
+        window.HabiAudio &&
+        !window.HabiAudio.isMuted() &&
+        window.HabiAudio.getActiveVoiceCount() > 0
+          ? 0.25
+          : 0;
+      const target = Math.max(raw, activeFallback);
+      smoothedLevel = target > smoothedLevel ? target : smoothedLevel * 0.84 + target * 0.16;
+
+      const litCount = Math.round(smoothedLevel * total);
+      bars.forEach((bar, idx) => {
+        // Light from bottom bar (index total-1) upward to index 0
+        const fromBottom = total - 1 - idx;
+        bar.classList.toggle("is-lit", fromBottom < litCount);
       });
-      localCameraStream = stream;
-      localVideo.srcObject = stream;
-      localVideo.hidden = false;
-      updateCameraStageVisibility();
-      return true;
-    } catch (_err) {
-      releaseLocalCamera();
-      return false;
-    }
-  }
 
-  function clearHandOverlay() {
-    const canvas = document.getElementById("hand-overlay");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+      meterRafId = window.requestAnimationFrame(tick);
+    };
+
+    meterRafId = window.requestAnimationFrame(tick);
   }
 
   function syncCanvasSize(canvas) {
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const targetW = Math.max(1, Math.round(rect.width * dpr));
-    const targetH = Math.max(1, Math.round(rect.height * dpr));
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
     }
     return { width: rect.width, height: rect.height, dpr };
   }
 
-  function drawHandOverlay(frame, gestureState) {
+  function drawHandOverlay(frame) {
     const canvas = document.getElementById("hand-overlay");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -622,230 +123,406 @@
       return;
     }
 
-    const drawSkeleton = (landmarks, strokeColor) => {
-      if (!Array.isArray(landmarks) || landmarks.length < 21) return;
+    const drawHand = (hand, lineColor, dotColor) => {
+      if (!hand || !hand.visible || !Array.isArray(hand.landmarks) || hand.landmarks.length < 21) {
+        return;
+      }
+      const lms = hand.landmarks;
       ctx.lineWidth = 2.2;
-      ctx.strokeStyle = strokeColor;
+      ctx.strokeStyle = lineColor;
       ctx.beginPath();
       HAND_CONNECTIONS.forEach(([a, b]) => {
-        const p1 = landmarks[a];
-        const p2 = landmarks[b];
+        const p1 = lms[a];
+        const p2 = lms[b];
         if (!p1 || !p2) return;
         ctx.moveTo(p1[0] * width, p1[1] * height);
         ctx.lineTo(p2[0] * width, p2[1] * height);
       });
       ctx.stroke();
 
-      ctx.fillStyle = "#f6f1e7";
-      landmarks.forEach((p) => {
+      lms.forEach((p, idx) => {
+        const isTip = idx === 4 || idx === 8 || idx === 12 || idx === 16 || idx === 20;
         ctx.beginPath();
-        ctx.arc(p[0] * width, p[1] * height, 3, 0, Math.PI * 2);
+        ctx.arc(p[0] * width, p[1] * height, isTip ? 5 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = isTip ? dotColor : "rgba(255, 255, 255, 0.85)";
         ctx.fill();
       });
     };
 
-    const left = frame.left;
-    if (left && left.visible) {
-      drawSkeleton(left.landmarks, "rgba(196, 81, 56, 0.9)");
-      if (left.index_tip) {
-        const lx = left.index_tip.x * width;
-        const ly = left.index_tip.y * height;
-        ctx.beginPath();
-        ctx.arc(lx, ly, 12, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(196, 81, 56, 0.28)";
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "#f6f1e7";
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(lx, ly, 5, 0, Math.PI * 2);
-        ctx.fillStyle = "#c45138";
-        ctx.fill();
-      }
-    }
-
-    const right = frame.right;
-    if (right && right.visible) {
-      const isPinched = Boolean(gestureState && gestureState.pinchActive);
-      const pinchColor = isPinched ? "#e6b865" : "rgba(54, 92, 138, 0.92)";
-      drawSkeleton(right.landmarks, pinchColor);
-
-      if (right.thumb_tip && right.index_tip) {
-        const tx = right.thumb_tip.x * width;
-        const ty = right.thumb_tip.y * height;
-        const ix = right.index_tip.x * width;
-        const iy = right.index_tip.y * height;
-
-        ctx.lineWidth = isPinched ? 4 : 2.5;
-        ctx.strokeStyle = isPinched ? "#f4c552" : "#f6f1e7";
-        ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(ix, iy);
-        ctx.stroke();
-
-        [
-          [tx, ty],
-          [ix, iy]
-        ].forEach(([px, py]) => {
-          ctx.beginPath();
-          ctx.arc(px, py, isPinched ? 7 : 5, 0, Math.PI * 2);
-          ctx.fillStyle = isPinched ? "#f4c552" : "#365c8a";
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = "#f6f1e7";
-          ctx.stroke();
-        });
-      }
-
-      if (right.wrist) {
-        const wx = right.wrist.x * width;
-        const wy = right.wrist.y * height;
-        ctx.beginPath();
-        ctx.arc(wx, wy, 7, 0, Math.PI * 2);
-        ctx.strokeStyle = "#f6f1e7";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    }
-
+    drawHand(frame.left, "rgba(242, 169, 59, 0.78)", "#ffc966");
+    drawHand(frame.right, "rgba(120, 200, 255, 0.78)", "#8be0ff");
     ctx.restore();
   }
 
-  function updateHandGuideHighlights(state) {
-    const guides = document.getElementById("hand-guides");
-    if (!guides) return;
-    guides.querySelectorAll("[data-guide-lane]").forEach((item) => {
-      const lane = Number(item.dataset.guideLane);
-      item.classList.toggle("is-highlighted", state && state.selectedLane === lane);
-    });
-    const pinchItem = guides.querySelector('[data-guide-action="pinch"]');
-    const openItem = guides.querySelector('[data-guide-action="open"]');
-    if (pinchItem && openItem && state) {
-      const hasConnection = state.connectionState === "connected";
-      pinchItem.classList.toggle("is-highlighted", hasConnection && state.pinchActive);
-      openItem.classList.toggle("is-highlighted", hasConnection && !state.pinchActive && !state.requireOpenHand);
-    }
-  }
+  function refreshCameraUI() {
+    const stage = document.getElementById("stage");
+    const videoEl = document.getElementById("camera-video");
+    const imgEl = document.getElementById("tracker-camera-feed");
+    const fallbackTitle = document.getElementById("fallback-title");
+    const fallbackHint = document.getElementById("fallback-hint");
+    const retryBtn = document.getElementById("fallback-retry");
+    const badge = document.getElementById("tracker-badge");
 
-  function handleTrackerFrame(frame, state) {
-    const trackerImg = document.getElementById("tracker-camera-feed");
-    if (frame && typeof frame.frame === "string" && frame.frame.length > 0) {
-      trackerHasVideo = true;
-      if (trackerImg) {
-        trackerImg.src = `data:image/jpeg;base64,${frame.frame}`;
-        trackerImg.hidden = !cameraPreferred;
-      }
-      updateCameraStageVisibility();
-    } else if (!frame) {
-      trackerHasVideo = false;
-      if (trackerImg) {
-        trackerImg.hidden = true;
-        trackerImg.removeAttribute("src");
-      }
-      updateCameraStageVisibility();
+    const browserLive = Boolean(
+      window.HabiBrowserTracker &&
+      window.HabiBrowserTracker.isRunning() &&
+      videoEl &&
+      !videoEl.hidden
+    );
+    const pythonLive = Boolean(trackerHasVideo && imgEl && !imgEl.hidden);
+    const hasCamera = browserLive || pythonLive;
+
+    if (stage) {
+      stage.classList.toggle("has-camera", hasCamera);
     }
 
-    drawHandOverlay(frame, state);
-    updateHandGuideHighlights(state);
-  }
-
-  function initCameraControls() {
-    const camBtn = document.getElementById("camera-toggle");
-    const trackerImg = document.getElementById("tracker-camera-feed");
-    if (!camBtn) return;
-
-    camBtn.addEventListener("click", async () => {
-      const trackingState = window.HabiGesture ? window.HabiGesture.getState() : null;
-      const trackingOn = Boolean(trackingState && trackingState.trackingEnabled);
-      const localVideo = document.getElementById("local-camera-video");
-
-      if (trackingOn && trackerHasVideo) {
-        cameraPreferred = !cameraPreferred;
-        if (trackerImg) {
-          trackerImg.hidden = !cameraPreferred;
-        }
-        updateCameraStageVisibility();
-        return;
-      }
-
-      if (trackingOn && trackingState.trackingBackend === "browser") {
-        cameraPreferred = !cameraPreferred;
-        if (localVideo) {
-          localVideo.hidden = !cameraPreferred;
-        }
-        updateCameraStageVisibility();
-        return;
-      }
-
-      if (localCameraStream) {
-        releaseLocalCamera();
+    const gState = window.HabiGesture ? window.HabiGesture.getState() : null;
+    if (gState && !hasCamera && fallbackTitle && fallbackHint && retryBtn) {
+      if (gState.connectionState === "error") {
+        fallbackTitle.textContent = "Camera ready when you are";
+        fallbackHint.textContent = gState.lastError || "Allow camera access or use keys 1–7 to play chords.";
+        retryBtn.hidden = false;
       } else {
-        cameraPreferred = true;
-        await startLocalCamera();
+        fallbackTitle.textContent = "Starting camera & hand tracking…";
+        fallbackHint.textContent = "Allow camera access to play chords with your hands, or use keys 1–7.";
+        retryBtn.hidden = true;
       }
-    });
+    }
 
-    updateCameraStageVisibility();
+    if (badge && gState) {
+      if (gState.trackingBackend === "python" && gState.connectionState === "connected") {
+        badge.textContent = "habi · python tracker";
+      } else if (gState.trackingBackend === "browser" && gState.connectionState === "connected") {
+        badge.textContent = "habi · live camera";
+      } else {
+        badge.textContent = "habi · chord synth";
+      }
+    }
   }
 
-  function initTrackingControls() {
-    if (!window.HabiGesture) return;
-    const toggleBtn = document.getElementById("tracking-toggle");
+  function updateScaleLabels(keyName) {
+    if (!window.HabiAudio) return;
+    const notes = window.HabiAudio.getScaleNotes(keyName);
+    notes.forEach((noteName, degree) => {
+      const el = document.querySelector(`[data-degree-label="${degree}"]`);
+      if (el) {
+        el.textContent = noteName;
+      }
+    });
+  }
+
+  function updateGuideVisibility() {
+    const leftSidebar = document.getElementById("left-sidebar");
+    const rightSidebar = document.getElementById("right-sidebar");
+    const toggleBtn = document.getElementById("guide-toggle");
+    if (leftSidebar) leftSidebar.hidden = !guideOpen;
+    if (rightSidebar) rightSidebar.hidden = !guideOpen;
     if (toggleBtn) {
-      toggleBtn.addEventListener("click", () => {
-        window.HabiGesture.toggleTracking();
+      toggleBtn.textContent = guideOpen ? "Close Guide" : "Open Guide";
+      toggleBtn.setAttribute("aria-expanded", guideOpen ? "true" : "false");
+    }
+  }
+
+  function updateSoundButton() {
+    const btn = document.getElementById("mode-button");
+    const label = document.getElementById("mode-label");
+    if (!btn || !label || !window.HabiAudio) return;
+    const on = window.HabiAudio.isEnabled();
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    label.textContent = on ? "chord mode" : "enable sound";
+  }
+
+  function initControls() {
+    const modeBtn = document.getElementById("mode-button");
+    const keySelect = document.getElementById("key-select");
+    const synthSelect = document.getElementById("synth-select");
+    const guideToggle = document.getElementById("guide-toggle");
+    const retryBtn = document.getElementById("fallback-retry");
+
+    const unlockAudio = async () => {
+      if (window.HabiAudio) {
+        await window.HabiAudio.enable();
+        updateSoundButton();
+      }
+    };
+
+    if (modeBtn) {
+      modeBtn.addEventListener("click", async () => {
+        await unlockAudio();
+        if (window.HabiGesture && window.HabiGesture.getState().connectionState !== "connected") {
+          window.HabiGesture.startTracking();
+        }
       });
     }
+
+    if (retryBtn) {
+      retryBtn.addEventListener("click", async () => {
+        await unlockAudio();
+        if (window.HabiGesture) {
+          window.HabiGesture.startTracking();
+        }
+      });
+    }
+
+    if (keySelect) {
+      keySelect.addEventListener("change", () => {
+        const nextKey = keySelect.value;
+        updateScaleLabels(nextKey);
+        if (window.HabiGesture) {
+          window.HabiGesture.setKey(nextKey);
+        }
+      });
+      updateScaleLabels(keySelect.value);
+    }
+
+    if (synthSelect) {
+      synthSelect.addEventListener("change", () => {
+        if (window.HabiAudio) {
+          window.HabiAudio.setPreset(synthSelect.value);
+        }
+        if (window.HabiGesture) {
+          const st = window.HabiGesture.getState();
+          if (st.degree !== null) {
+            window.HabiGesture.setKey(st.key);
+          }
+        }
+      });
+    }
+
+    if (guideToggle) {
+      guideToggle.addEventListener("click", () => {
+        guideOpen = !guideOpen;
+        updateGuideVisibility();
+      });
+    }
+
+    const levelMeter = document.getElementById("level-meter");
+    if (levelMeter) {
+      levelMeter.addEventListener("click", () => {
+        if (window.HabiAudio) {
+          window.HabiAudio.toggleMute();
+          updateMuteMeterUI();
+        }
+      });
+    }
+
+    if (window.HabiAudio) {
+      window.HabiAudio.onStateChange(() => {
+        updateSoundButton();
+        updateMuteMeterUI();
+      });
+    }
+
+    // Unlock Web Audio cleanly on first pointer/keyboard interaction
+    const autoUnlock = () => {
+      unlockAudio();
+      window.removeEventListener("pointerdown", autoUnlock);
+      window.removeEventListener("keydown", autoUnlock);
+    };
+    window.addEventListener("pointerdown", autoUnlock, { passive: true });
+    window.addEventListener("keydown", autoUnlock, { passive: true });
+
+    updateGuideVisibility();
+    updateSoundButton();
+  }
+
+  function initTrackerBridge() {
+    if (!window.HabiGesture) return;
+
+    window.HabiGesture.onFrame((frame) => {
+      const imgEl = document.getElementById("tracker-camera-feed");
+      if (frame && typeof frame.frame === "string" && frame.frame.length > 0) {
+        trackerHasVideo = true;
+        if (imgEl) {
+          imgEl.src = `data:image/jpeg;base64,${frame.frame}`;
+          imgEl.hidden = false;
+        }
+      } else if (!frame) {
+        trackerHasVideo = false;
+        if (imgEl) {
+          imgEl.hidden = true;
+          imgEl.removeAttribute("src");
+        }
+      }
+      drawHandOverlay(frame);
+      refreshCameraUI();
+    });
 
     window.HabiGesture.onStateChange((state) => {
-      updateTrackingUI(state);
-      updateHandGuideHighlights(state);
-      if (!state.trackingEnabled || state.connectionState === "disconnected") {
-        handleTrackerFrame(null, state);
-      }
+      updateGuideHighlights(state);
+      refreshCameraUI();
     });
 
-    if (typeof window.HabiGesture.onFrame === "function") {
-      window.HabiGesture.onFrame((frame, state) => {
-        handleTrackerFrame(frame, state);
+    updateGuideHighlights(window.HabiGesture.getState());
+    window.HabiGesture.startTracking();
+  }
+
+  function initSidebarInteractions() {
+    if (!window.HabiGesture) return;
+
+    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+      const deg = Number(row.dataset.degree);
+      const release = () => {
+        if (window.HabiGesture.getState().manualOverrideActive) {
+          window.HabiGesture.setManualDegree(null);
+        }
+      };
+
+      row.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        if (window.HabiAudio) window.HabiAudio.enable();
+        try {
+          row.setPointerCapture(event.pointerId);
+        } catch (_err) {
+          // Synthetic pointer events may not have active capture.
+        }
+        window.HabiGesture.setManualDegree(deg);
+      });
+
+      row.addEventListener("pointerup", release);
+      row.addEventListener("pointercancel", release);
+      row.addEventListener("lostpointercapture", release);
+    });
+
+    const minorBtn = document.getElementById("quality-minor");
+    const majorBtn = document.getElementById("quality-major");
+    if (minorBtn) minorBtn.addEventListener("click", () => window.HabiGesture.setQuality("minor"));
+    if (majorBtn) majorBtn.addEventListener("click", () => window.HabiGesture.setQuality("major"));
+
+    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        if (row.dataset.voicing) {
+          window.HabiGesture.setVoicing(row.dataset.voicing);
+        }
+      });
+    });
+
+    const lowBtn = document.getElementById("octave-low");
+    const highBtn = document.getElementById("octave-high");
+    if (lowBtn) lowBtn.addEventListener("click", () => window.HabiGesture.setOctave("low"));
+    if (highBtn) highBtn.addEventListener("click", () => window.HabiGesture.setOctave("high"));
+  }
+
+  function initHelpPopover() {
+    const toggle = document.getElementById("help-toggle");
+    const popover = document.getElementById("help-popover");
+    const closeBtn = document.getElementById("help-close");
+    if (!toggle || !popover) return;
+
+    const setOpen = (open, restoreFocus) => {
+      popover.hidden = !open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open && restoreFocus) {
+        toggle.focus();
+      }
+    };
+
+    toggle.addEventListener("click", () => {
+      setOpen(popover.hidden, false);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        setOpen(false, true);
       });
     }
 
-    updateTrackingUI(window.HabiGesture.getState());
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !popover.hidden) {
+        event.preventDefault();
+        setOpen(false, true);
+      }
+    });
+  }
+
+  function initKeyboardControls() {
+    const heldDegrees = new Set();
+
+    const syncKeyboardDegree = () => {
+      if (!window.HabiGesture) return;
+      if (heldDegrees.size === 0) {
+        window.HabiGesture.setManualDegree(null);
+      } else {
+        const latest = Array.from(heldDegrees)[heldDegrees.size - 1];
+        window.HabiGesture.setManualDegree(latest);
+      }
+    };
+
+    window.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof Element && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key >= "1" && key <= "7") {
+        if (event.repeat) return;
+        const deg = Number(key) - 1;
+        heldDegrees.add(deg);
+        syncKeyboardDegree();
+        return;
+      }
+
+      if (!window.HabiGesture) return;
+      if (key === "z") window.HabiGesture.setQuality("minor");
+      else if (key === "x") window.HabiGesture.setQuality("major");
+      else if (key === "q") window.HabiGesture.setVoicing("root");
+      else if (key === "w") window.HabiGesture.setVoicing("first");
+      else if (key === "e") window.HabiGesture.setVoicing("maj7");
+      else if (key === "r") window.HabiGesture.setVoicing("dom7");
+      else if (key === "o") {
+        const cur = window.HabiGesture.getState().octave;
+        window.HabiGesture.setOctave(cur === "low" ? "high" : "low");
+      } else if (key === "g") {
+        guideOpen = !guideOpen;
+        updateGuideVisibility();
+      } else if (key === "m" && window.HabiAudio) {
+        window.HabiAudio.toggleMute();
+        updateMuteMeterUI();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key;
+      if (key >= "1" && key <= "7") {
+        const deg = Number(key) - 1;
+        if (heldDegrees.delete(deg)) {
+          syncKeyboardDegree();
+        }
+      }
+    });
+
+    window.addEventListener("blur", () => {
+      heldDegrees.clear();
+      if (window.HabiGesture) {
+        window.HabiGesture.setManualDegree(null);
+      }
+      if (window.HabiAudio) {
+        window.HabiAudio.stopChord(0.08);
+      }
+    });
   }
 
   function init() {
-    initLoom();
-    initGuide();
-    initSoundButton();
-    initSoundControls();
-    initCameraControls();
-    initTrackingControls();
-    initLanePointerControls();
+    initControls();
+    initSidebarInteractions();
+    initHelpPopover();
     initKeyboardControls();
-    if (window.HabiLooper && typeof window.HabiLooper.initControls === "function") {
-      window.HabiLooper.initControls();
-    }
+    initTrackerBridge();
+    startLevelMeterLoop();
+    updateMuteMeterUI();
+    refreshCameraUI();
   }
 
   window.Habi = {
-    LANES,
-    getLaneElements,
-    setSelectedLane,
-    getSelectedLane,
-    setActiveLane,
-    clearActiveLane,
-    startLaneNote,
-    stopLaneNote,
-    stopAllNotes,
-    startLocalCamera,
-    releaseLocalCamera,
-    refreshCameraUI: updateCameraStageVisibility,
-    openGuide,
-    closeGuide,
-    toggleGuide,
-    isGuideOpen
+    refreshCameraUI,
+    updateScaleLabels,
+    toggleGuide() {
+      guideOpen = !guideOpen;
+      updateGuideVisibility();
+    }
   };
 
   if (document.readyState === "loading") {

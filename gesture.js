@@ -2,20 +2,7 @@
   "use strict";
 
   const DEFAULT_WS_URL = "ws://127.0.0.1:8765";
-  const LANE_COUNT = 5;
-  const LANE_WIDTH = 1 / LANE_COUNT;
-  const LANE_BOUNDARY_MARGIN = 0.03;
-
-  // Separate pinch close and open thresholds (normalized by palm size)
-  const PINCH_CLOSE_THRESHOLD = 0.32;
-  const PINCH_OPEN_THRESHOLD = 0.48;
-
-  // Right wrist vertical range mapped to tone brightness (y=0 top -> bright, y=1 bottom -> warm)
-  const WRIST_Y_BRIGHT = 0.2;
-  const WRIST_Y_WARM = 0.85;
-  const NEUTRAL_BRIGHTNESS = 0.5;
-  const GESTURE_SOURCE_ID = "gesture";
-  const DEFAULT_STALE_TIMEOUT_MS = 450;
+  const DEFAULT_STALE_TIMEOUT_MS = 650;
 
   function resolveUrlConfig() {
     try {
@@ -25,7 +12,7 @@
         return { url: override, explicit: true };
       }
     } catch (_err) {
-      // Ignore URL parsing issues.
+      // Ignore query parsing errors.
     }
     return { url: DEFAULT_WS_URL, explicit: false };
   }
@@ -33,81 +20,40 @@
   const initialUrlConfig = resolveUrlConfig();
   let wsUrl = initialUrlConfig.url;
   let explicitWsUrl = initialUrlConfig.explicit;
+
   let socket = null;
   let trackingEnabled = false;
-  let trackingBackend = "none"; // "none" | "python" | "browser"
-  let connectionState = "off"; // "off" | "connecting" | "connected" | "stale" | "disconnected"
-  let selectedLane = null;
-  let pinchActive = false;
-  let playingLane = null;
-  let brightness = NEUTRAL_BRIGHTNESS;
-  let requireOpenHand = true;
-  let dataStale = false;
-  let staleTimeoutMs = DEFAULT_STALE_TIMEOUT_MS;
+  let trackingBackend = "none"; // "none" | "browser" | "python"
+  let connectionState = "off"; // "off" | "connecting" | "connected" | "error"
+  let lastError = null;
   let staleTimer = null;
-  let reconnectTimer = null;
   let connectProbeTimer = null;
+
+  let musicalKey = "A";
+  let activeDegree = null;
+  let activeQuality = "major";
+  let activeVoicing = "root";
+  let activeOctave = "high";
+  let activeChordLabel = "--";
+  let manualOverrideActive = false;
+
+  let degreeSmoother = null;
+  let qualitySmoother = null;
+  let voicingSmoother = null;
+  let octaveSmoother = null;
 
   const stateListeners = new Set();
   const frameListeners = new Set();
 
-  function notifyFrame(frame) {
-    frameListeners.forEach((fn) => {
-      try {
-        fn(frame, getState());
-      } catch (_err) {
-        // Keep gesture loop resilient.
-      }
-    });
-  }
-
-  function clamp01(value) {
-    return Math.max(0, Math.min(1, Number(value)));
-  }
-
-  function mapWristYToBrightness(wristY) {
-    const y = clamp01(wristY);
-    return clamp01((WRIST_Y_WARM - y) / (WRIST_Y_WARM - WRIST_Y_BRIGHT));
-  }
-
-  /**
-   * Hysteresis pinch state transition using separate close and open thresholds.
-   */
-  function updatePinchState(pinchDistance, currentlyPinched) {
-    if (typeof pinchDistance !== "number" || !Number.isFinite(pinchDistance)) {
-      return false;
-    }
-    if (!currentlyPinched && pinchDistance <= PINCH_CLOSE_THRESHOLD) {
-      return true;
-    }
-    if (currentlyPinched && pinchDistance >= PINCH_OPEN_THRESHOLD) {
-      return false;
-    }
-    return currentlyPinched;
-  }
-
-  /**
-   * Map a normalized horizontal finger position [0..1] to lane index [0..4]
-   * with a boundary margin (hysteresis) so holding near an edge will not flicker.
-   */
-  function mapXToLane(x, currentLane, margin) {
-    const clampedX = clamp01(x);
-    const edgeMargin = typeof margin === "number" ? margin : LANE_BOUNDARY_MARGIN;
-
-    if (
-      typeof currentLane === "number" &&
-      currentLane >= 0 &&
-      currentLane < LANE_COUNT
-    ) {
-      const low = currentLane * LANE_WIDTH;
-      const high = (currentLane + 1) * LANE_WIDTH;
-      if (clampedX >= low - edgeMargin && clampedX <= high + edgeMargin) {
-        return currentLane;
-      }
-    }
-
-    const rawIndex = Math.floor(clampedX * LANE_COUNT);
-    return Math.max(0, Math.min(LANE_COUNT - 1, rawIndex));
+  function ensureSmoothers() {
+    if (degreeSmoother || !window.HabiChordGestures) return;
+    degreeSmoother = window.HabiChordGestures.createSmoother(2);
+    qualitySmoother = window.HabiChordGestures.createSmoother(3);
+    voicingSmoother = window.HabiChordGestures.createSmoother(2);
+    octaveSmoother = window.HabiChordGestures.createSmoother(3);
+    qualitySmoother.reset("major");
+    voicingSmoother.reset("root");
+    octaveSmoother.reset("high");
   }
 
   function getState() {
@@ -116,201 +62,138 @@
       trackingEnabled,
       trackingBackend,
       connectionState,
-      selectedLane,
-      pinchActive,
-      playingLane,
-      brightness,
-      requireOpenHand,
-      dataStale
+      lastError,
+      key: musicalKey,
+      degree: activeDegree,
+      quality: activeQuality,
+      voicing: activeVoicing,
+      octave: activeOctave,
+      chordLabel: activeChordLabel,
+      manualOverrideActive
     };
   }
 
-  function notify() {
-    const snapshot = getState();
+  function notifyState() {
+    const snap = getState();
     stateListeners.forEach((fn) => {
       try {
-        fn(snapshot);
+        fn(snap);
       } catch (_err) {
-        // Keep gesture loop resilient to listener exceptions.
+        // Ignore listener errors.
       }
     });
   }
 
-  function setSelectedLane(nextLane) {
-    if (selectedLane === nextLane) return;
-    selectedLane = nextLane;
-    if (window.Habi && typeof window.Habi.setSelectedLane === "function") {
-      window.Habi.setSelectedLane(selectedLane);
-    }
+  function notifyFrame(frame) {
+    const snap = getState();
+    frameListeners.forEach((fn) => {
+      try {
+        fn(frame, snap);
+      } catch (_err) {
+        // Ignore listener errors.
+      }
+    });
   }
 
-  function applyBrightness(nextBrightness) {
-    const clamped = clamp01(nextBrightness);
-    brightness = clamped;
-    if (window.HabiAudio && typeof window.HabiAudio.setBrightness === "function") {
-      window.HabiAudio.setBrightness(clamped);
-    }
-  }
-
-  function releaseGestureNote() {
-    if (playingLane === null) return;
-    const laneToStop = playingLane;
-    playingLane = null;
-    if (window.Habi && typeof window.Habi.stopLaneNote === "function") {
-      window.Habi.stopLaneNote(laneToStop, GESTURE_SOURCE_ID);
-    }
-  }
-
-  function syncGestureNote() {
-    if (!pinchActive || selectedLane === null) {
-      releaseGestureNote();
+  function syncAudioFromState() {
+    if (!window.HabiAudio) return;
+    if (activeDegree === null) {
+      activeChordLabel = "--";
+      window.HabiAudio.stopChord();
       return;
     }
 
-    if (playingLane === selectedLane) {
-      return;
-    }
-
-    if (playingLane !== null) {
-      releaseGestureNote();
-    }
-
-    playingLane = selectedLane;
-    if (window.Habi && typeof window.Habi.startLaneNote === "function") {
-      window.Habi.startLaneNote(playingLane, GESTURE_SOURCE_ID);
-    }
+    const spec = window.HabiAudio.buildChordSpec({
+      key: musicalKey,
+      degree: activeDegree,
+      quality: activeQuality,
+      voicing: activeVoicing,
+      octave: activeOctave
+    });
+    activeChordLabel = spec.label;
+    window.HabiAudio.playChord(spec);
   }
 
-  function clearReconnectTimer() {
-    if (reconnectTimer !== null) {
-      window.clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
-  }
-
-  function clearStaleTimer() {
+  function clearTimers() {
     if (staleTimer !== null) {
       window.clearTimeout(staleTimer);
       staleTimer = null;
     }
+    if (connectProbeTimer !== null) {
+      window.clearTimeout(connectProbeTimer);
+      connectProbeTimer = null;
+    }
   }
 
-  function handleTrackingInterruption(options) {
-    const clearSelection = Boolean(options && options.clearSelection);
-    const markStale = Boolean(options && options.markStale);
-
-    pinchActive = false;
-    requireOpenHand = true;
-    releaseGestureNote();
-    applyBrightness(NEUTRAL_BRIGHTNESS);
-
-    if (clearSelection) {
-      setSelectedLane(null);
+  function armStaleTimer() {
+    if (staleTimer !== null) {
+      window.clearTimeout(staleTimer);
     }
-
-    if (markStale) {
-      dataStale = true;
-      if (trackingEnabled && connectionState === "connected") {
-        connectionState = "stale";
-      }
-    }
-    notifyFrame(null);
-  }
-
-  function armStaleWatchdog() {
-    clearStaleTimer();
     if (!trackingEnabled) return;
     staleTimer = window.setTimeout(() => {
       staleTimer = null;
-      if (!trackingEnabled) return;
-      handleTrackingInterruption({ clearSelection: true, markStale: true });
-      notify();
-    }, staleTimeoutMs);
+      if (!manualOverrideActive) {
+        activeDegree = null;
+        if (degreeSmoother) degreeSmoother.reset(null);
+        syncAudioFromState();
+      }
+      notifyFrame(null);
+      notifyState();
+    }, DEFAULT_STALE_TIMEOUT_MS);
   }
 
   function processFrame(frame) {
     if (!frame || typeof frame !== "object") return;
-
-    if (dataStale) {
-      dataStale = false;
-      if (
-        trackingEnabled &&
-        (trackingBackend === "browser" || (socket && socket.readyState === WebSocket.OPEN))
-      ) {
-        connectionState = "connected";
-      }
-    }
-    armStaleWatchdog();
+    ensureSmoothers();
+    armStaleTimer();
 
     const left = frame.left;
     const right = frame.right;
-    const leftVisible = Boolean(
-      left &&
-      left.visible &&
-      left.index_tip &&
-      typeof left.index_tip.x === "number"
-    );
-    const rightVisible = Boolean(
-      right &&
-      right.visible &&
-      typeof right.pinch_distance === "number"
-    );
+    const leftVisible = Boolean(left && left.visible && Array.isArray(left.landmarks));
+    const rightVisible = Boolean(right && right.visible && Array.isArray(right.landmarks));
 
-    if (leftVisible) {
-      const nextLane = mapXToLane(left.index_tip.x, selectedLane);
-      setSelectedLane(nextLane);
-    } else {
-      setSelectedLane(null);
-    }
-
-    // If either hand disappears, immediately release the gesture note and
-    // require an open right hand before accepting a new pinch on return.
-    if (!leftVisible || !rightVisible) {
-      pinchActive = false;
-      requireOpenHand = true;
-      releaseGestureNote();
-      applyBrightness(NEUTRAL_BRIGHTNESS);
-      if (!leftVisible) {
-        setSelectedLane(null);
+    if (rightVisible && window.HabiChordGestures) {
+      const rClass = window.HabiChordGestures.classifyRightHand(right.landmarks);
+      if (rClass) {
+        if (rClass.voicing) {
+          activeVoicing = voicingSmoother.update(rClass.voicing) || activeVoicing;
+        }
+        if (rClass.octave) {
+          activeOctave = octaveSmoother.update(rClass.octave) || activeOctave;
+        }
       }
-      notifyFrame(frame);
-      notify();
-      return;
     }
 
-    if (right.wrist && typeof right.wrist.y === "number") {
-      applyBrightness(mapWristYToBrightness(right.wrist.y));
-    }
-
-    if (requireOpenHand) {
-      if (right.pinch_distance >= PINCH_OPEN_THRESHOLD) {
-        requireOpenHand = false;
+    if (!manualOverrideActive) {
+      if (leftVisible && window.HabiChordGestures) {
+        const lClass = window.HabiChordGestures.classifyLeftHand(left.landmarks, activeQuality);
+        if (lClass) {
+          activeDegree = degreeSmoother.update(lClass.degree);
+          activeQuality = qualitySmoother.update(lClass.quality) || activeQuality;
+        }
+      } else {
+        activeDegree = degreeSmoother ? degreeSmoother.update(null) : null;
       }
-      pinchActive = false;
-    } else {
-      pinchActive = updatePinchState(right.pinch_distance, pinchActive);
+      syncAudioFromState();
     }
 
-    syncGestureNote();
     notifyFrame(frame);
-    notify();
+    notifyState();
   }
 
-  function scheduleReconnect() {
-    clearReconnectTimer();
-    if (!trackingEnabled) return;
-    reconnectTimer = window.setTimeout(() => {
-      reconnectTimer = null;
-      if (trackingEnabled) {
-        openSocket();
-      }
-    }, 1500);
-  }
-
-  function clearConnectProbeTimer() {
-    if (connectProbeTimer !== null) {
-      window.clearTimeout(connectProbeTimer);
-      connectProbeTimer = null;
+  function closeSocket() {
+    clearTimers();
+    if (!socket) return;
+    const old = socket;
+    socket = null;
+    old.onopen = null;
+    old.onmessage = null;
+    old.onerror = null;
+    old.onclose = null;
+    try {
+      old.close();
+    } catch (_err) {
+      // Ignore close errors.
     }
   }
 
@@ -318,26 +201,26 @@
     if (window.HabiBrowserTracker && window.HabiBrowserTracker.isRunning()) {
       window.HabiBrowserTracker.stop();
     }
-    if (trackingBackend === "browser") {
-      trackingBackend = "none";
-    }
   }
 
-  async function startBrowserFallback() {
+  async function startBrowserTracking() {
     if (!trackingEnabled) return false;
-    if (!window.HabiBrowserTracker || !window.HabiBrowserTracker.isSupported()) {
-      return false;
-    }
-
     closeSocket();
     trackingBackend = "browser";
     connectionState = "connecting";
-    requireOpenHand = true;
-    dataStale = false;
-    notify();
+    lastError = null;
+    notifyState();
+
+    if (!window.HabiBrowserTracker || !window.HabiBrowserTracker.isSupported()) {
+      trackingBackend = "none";
+      connectionState = "error";
+      lastError = "Camera API unavailable on this URL. Open over http://localhost:8000.";
+      notifyState();
+      return false;
+    }
 
     try {
-      const started = await window.HabiBrowserTracker.start({
+      const ok = await window.HabiBrowserTracker.start({
         onFrame: (frame) => {
           if (!trackingEnabled || trackingBackend !== "browser") return;
           if (connectionState !== "connected") {
@@ -346,63 +229,42 @@
           processFrame(frame);
         }
       });
-      if (started && trackingEnabled && trackingBackend === "browser") {
+      if (ok && trackingEnabled && trackingBackend === "browser") {
         connectionState = "connected";
-        notify();
+        lastError = null;
+        notifyState();
         return true;
       }
       return false;
-    } catch (_err) {
+    } catch (err) {
       trackingBackend = "none";
-      if (trackingEnabled) {
-        connectionState = "disconnected";
-        notify();
-        scheduleReconnect();
-      }
+      connectionState = "error";
+      lastError = err && err.message ? err.message : "Could not access webcam.";
+      notifyState();
       return false;
     }
   }
 
-  function closeSocket() {
-    clearReconnectTimer();
-    clearStaleTimer();
-    clearConnectProbeTimer();
-    if (!socket) return;
-    const oldSocket = socket;
-    socket = null;
-    oldSocket.onopen = null;
-    oldSocket.onmessage = null;
-    oldSocket.onerror = null;
-    oldSocket.onclose = null;
-    try {
-      oldSocket.close();
-    } catch (_err) {
-      // Ignore close errors.
-    }
-  }
-
-  function openSocket(options) {
-    const allowBrowserFallback = Boolean(options && options.allowBrowserFallback);
+  function openPythonSocket(allowBrowserFallback) {
     closeSocket();
     stopBrowserTracker();
-    dataStale = false;
-    requireOpenHand = true;
     trackingBackend = "python";
     connectionState = "connecting";
-    notify();
+    lastError = null;
+    notifyState();
 
     let ws;
     try {
       ws = new WebSocket(wsUrl);
     } catch (_err) {
-      trackingBackend = "none";
       if (allowBrowserFallback) {
-        startBrowserFallback();
-        return;
+        startBrowserTracking();
+      } else {
+        trackingBackend = "none";
+        connectionState = "error";
+        lastError = "Could not connect to Python tracker.";
+        notifyState();
       }
-      connectionState = "disconnected";
-      notify();
-      scheduleReconnect();
       return;
     }
 
@@ -413,35 +275,35 @@
       connectProbeTimer = window.setTimeout(() => {
         connectProbeTimer = null;
         if (!opened && trackingEnabled && socket === ws) {
-          startBrowserFallback();
+          startBrowserTracking();
         }
-      }, 750);
+      }, 650);
     }
 
     ws.onopen = () => {
       if (socket !== ws || !trackingEnabled) return;
       opened = true;
-      clearConnectProbeTimer();
+      if (connectProbeTimer !== null) {
+        window.clearTimeout(connectProbeTimer);
+        connectProbeTimer = null;
+      }
       trackingBackend = "python";
-      dataStale = false;
-      requireOpenHand = true;
       connectionState = "connected";
-      notify();
+      lastError = null;
+      notifyState();
     };
 
     ws.onmessage = (event) => {
       if (socket !== ws || !trackingEnabled) return;
-      let payload;
       try {
-        payload = JSON.parse(event.data);
+        processFrame(JSON.parse(event.data));
       } catch (_err) {
-        return;
+        // Ignore malformed JSON frames.
       }
-      processFrame(payload);
     };
 
     ws.onerror = () => {
-      // onclose handles status transition and fallback/retry cleanly.
+      // Handled in onclose.
     };
 
     ws.onclose = () => {
@@ -449,35 +311,35 @@
       if (wasCurrent) {
         socket = null;
       }
-      clearConnectProbeTimer();
-      clearStaleTimer();
-      dataStale = false;
+      clearTimers();
 
       if (!opened && allowBrowserFallback && trackingEnabled && wasCurrent) {
-        startBrowserFallback();
+        startBrowserTracking();
         return;
       }
 
-      trackingBackend = "none";
-      handleTrackingInterruption({ clearSelection: true, markStale: false });
-      if (trackingEnabled) {
-        connectionState = "disconnected";
-        notify();
-        scheduleReconnect();
-      } else {
-        connectionState = "off";
-        notify();
+      if (!manualOverrideActive) {
+        activeDegree = null;
+        syncAudioFromState();
       }
+      trackingBackend = "none";
+      connectionState = trackingEnabled ? "error" : "off";
+      notifyFrame(null);
+      notifyState();
     };
   }
 
   function startTracking() {
-    if (trackingEnabled) return;
-    if (window.Habi && typeof window.Habi.releaseLocalCamera === "function") {
-      window.Habi.releaseLocalCamera();
-    }
+    if (trackingEnabled && connectionState === "connected") return;
     trackingEnabled = true;
-    openSocket({ allowBrowserFallback: !explicitWsUrl });
+    ensureSmoothers();
+    if (explicitWsUrl) {
+      openPythonSocket(false);
+    } else {
+      // Start browser camera + MediaPipe directly for instant fullscreen experience;
+      // pass ?ws=ws://127.0.0.1:8765 to connect to the Python WebSocket backend instead.
+      startBrowserTracking();
+    }
   }
 
   function stopTracking() {
@@ -485,37 +347,53 @@
     closeSocket();
     stopBrowserTracker();
     trackingBackend = "none";
-    dataStale = false;
-    handleTrackingInterruption({ clearSelection: true, markStale: false });
     connectionState = "off";
-    notify();
-  }
-
-  function toggleTracking() {
-    if (trackingEnabled) {
-      stopTracking();
-    } else {
-      startTracking();
+    if (!manualOverrideActive) {
+      activeDegree = null;
+      syncAudioFromState();
     }
+    notifyFrame(null);
+    notifyState();
   }
 
-  function setStaleTimeoutMs(ms) {
-    const numeric = Number(ms);
-    if (!Number.isFinite(numeric) || numeric < 50) return staleTimeoutMs;
-    staleTimeoutMs = numeric;
-    return staleTimeoutMs;
+  function setKey(nextKey) {
+    musicalKey = nextKey || "A";
+    syncAudioFromState();
+    notifyState();
   }
 
-  function setUrl(nextUrl) {
-    if (typeof nextUrl !== "string" || !/^wss?:\/\//i.test(nextUrl)) return false;
-    wsUrl = nextUrl;
-    explicitWsUrl = true;
-    if (trackingEnabled) {
-      openSocket({ allowBrowserFallback: false });
+  function setQuality(nextQuality) {
+    activeQuality = nextQuality === "minor" ? "minor" : "major";
+    if (qualitySmoother) qualitySmoother.reset(activeQuality);
+    syncAudioFromState();
+    notifyState();
+  }
+
+  function setVoicing(nextVoicing) {
+    if (!["root", "first", "maj7", "dom7"].includes(nextVoicing)) return;
+    activeVoicing = nextVoicing;
+    if (voicingSmoother) voicingSmoother.reset(activeVoicing);
+    syncAudioFromState();
+    notifyState();
+  }
+
+  function setOctave(nextOctave) {
+    activeOctave = nextOctave === "low" ? "low" : "high";
+    if (octaveSmoother) octaveSmoother.reset(activeOctave);
+    syncAudioFromState();
+    notifyState();
+  }
+
+  function setManualDegree(degree) {
+    if (degree === null || degree === undefined) {
+      manualOverrideActive = false;
+      activeDegree = null;
     } else {
-      notify();
+      manualOverrideActive = true;
+      activeDegree = Math.max(0, Math.min(6, Number(degree)));
     }
-    return true;
+    syncAudioFromState();
+    notifyState();
   }
 
   function onStateChange(listener) {
@@ -530,21 +408,15 @@
 
   window.HabiGesture = {
     DEFAULT_WS_URL,
-    DEFAULT_STALE_TIMEOUT_MS,
-    LANE_BOUNDARY_MARGIN,
-    PINCH_CLOSE_THRESHOLD,
-    PINCH_OPEN_THRESHOLD,
-    mapXToLane,
-    mapWristYToBrightness,
-    updatePinchState,
     getState,
-    setUrl,
-    setStaleTimeoutMs,
     startTracking,
     stopTracking,
-    toggleTracking,
-    releaseGestureNote,
     processFrame,
+    setKey,
+    setQuality,
+    setVoicing,
+    setOctave,
+    setManualDegree,
     onStateChange,
     onFrame
   };

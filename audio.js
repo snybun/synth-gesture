@@ -1,122 +1,191 @@
 (function () {
   "use strict";
 
-  const NOTES = [
-    { index: 0, note: "C", label: "C4", frequency: 261.63 },
-    { index: 1, note: "D", label: "D4", frequency: 293.66 },
-    { index: 2, note: "E", label: "E4", frequency: 329.63 },
-    { index: 3, note: "G", label: "G4", frequency: 392.0 },
-    { index: 4, note: "A", label: "A4", frequency: 440.0 }
-  ];
+  const CHROMATIC_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const MAJOR_SCALE_STEPS = [0, 2, 4, 5, 7, 9, 11];
 
   const PRESETS = {
-    cotton: {
-      id: "cotton",
-      name: "Cotton",
-      description: "Soft warm tone",
-      mainWave: "triangle",
-      harmonicWave: "sine",
-      harmonicMultiplier: 2,
-      harmonicGain: 0.15,
-      filterStart: 1250,
-      filterSustain: 1050,
-      filterDecay: 0.25,
-      filterQ: 0.7,
-      attack: 0.055,
-      peakGain: 0.28,
-      decay: 0.12,
-      sustainGain: 0.26,
-      release: 0.26
-    },
-    copper: {
-      id: "copper",
-      name: "Copper",
-      description: "Bright metallic pluck",
+    "warm-synth": {
+      id: "warm-synth",
+      name: "Warm Synth",
       mainWave: "sawtooth",
-      harmonicWave: "triangle",
-      harmonicMultiplier: 2,
-      harmonicGain: 0.3,
-      filterStart: 4600,
-      filterSustain: 1650,
-      filterDecay: 0.18,
-      filterQ: 2.4,
-      attack: 0.008,
-      peakGain: 0.34,
-      decay: 0.24,
+      subWave: "triangle",
+      detuneCents: 6,
+      subGain: 0.55,
+      filterStart: 2200,
+      filterSustain: 1250,
+      filterDecay: 0.35,
+      filterQ: 1.1,
+      attack: 0.045,
+      peakGain: 0.16,
+      decay: 0.18,
+      sustainGain: 0.13,
+      release: 0.32
+    },
+    "cotton-pad": {
+      id: "cotton-pad",
+      name: "Cotton Pad",
+      mainWave: "triangle",
+      subWave: "sine",
+      detuneCents: 4,
+      subGain: 0.65,
+      filterStart: 1350,
+      filterSustain: 950,
+      filterDecay: 0.5,
+      filterQ: 0.6,
+      attack: 0.14,
+      peakGain: 0.16,
+      decay: 0.25,
       sustainGain: 0.14,
-      release: 0.18
+      release: 0.55
+    },
+    "copper-pluck": {
+      id: "copper-pluck",
+      name: "Copper Pluck",
+      mainWave: "sawtooth",
+      subWave: "triangle",
+      detuneCents: 3,
+      subGain: 0.35,
+      filterStart: 4800,
+      filterSustain: 1400,
+      filterDecay: 0.22,
+      filterQ: 2.3,
+      attack: 0.008,
+      peakGain: 0.21,
+      decay: 0.26,
+      sustainGain: 0.07,
+      release: 0.22
+    },
+    "electric-keys": {
+      id: "electric-keys",
+      name: "Electric Keys",
+      mainWave: "sine",
+      subWave: "triangle",
+      detuneCents: 2,
+      subGain: 0.28,
+      subOctaveShift: 12,
+      filterStart: 3200,
+      filterSustain: 1500,
+      filterDecay: 0.3,
+      filterQ: 0.9,
+      attack: 0.012,
+      peakGain: 0.19,
+      decay: 0.32,
+      sustainGain: 0.1,
+      release: 0.34
     }
   };
 
   let audioCtx = null;
   let masterGain = null;
   let compressor = null;
+  let analyser = null;
+  let analyserBuffer = null;
+
   let enabled = false;
-  let currentPresetId = "cotton";
-  let masterVolume = 0.8;
   let muted = false;
-  let brightness = 0.5;
-
-  const activeVoices = new Map();
-  const loopVoices = new Set();
+  let masterVolume = 0.85;
+  let currentPresetId = "warm-synth";
+  let currentChordSignature = null;
+  let liveChordVoices = [];
   const stateListeners = new Set();
-
-  function getBrightnessMultiplier(value) {
-    const b = Math.max(0, Math.min(1, Number(value)));
-    // 0.0 -> 0.45x (warm), 0.5 -> 1.0x (neutral), 1.0 -> 2.8x (bright)
-    if (b <= 0.5) {
-      return 0.45 + (b / 0.5) * 0.55;
-    }
-    return 1.0 + ((b - 0.5) / 0.5) * 1.8;
-  }
-
-  function scaleCutoff(baseFreq, brightnessValue) {
-    const scaled = baseFreq * getBrightnessMultiplier(brightnessValue);
-    return Math.max(180, Math.min(8500, scaled));
-  }
 
   function getAudioContextClass() {
     return window.AudioContext || window.webkitAudioContext || null;
   }
 
-  function getEffectiveMasterGain() {
-    return muted ? 0 : masterVolume;
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
-  function applyMasterGain(immediate) {
-    if (!audioCtx || !masterGain) return;
-    const now = audioCtx.currentTime;
-    const target = getEffectiveMasterGain();
-    try {
-      masterGain.gain.cancelScheduledValues(now);
-      if (immediate) {
-        masterGain.gain.setValueAtTime(target, now);
-      } else {
-        masterGain.gain.setTargetAtTime(target, now, 0.015);
-      }
-    } catch (_err) {
-      masterGain.gain.setValueAtTime(target, now);
+  function getScaleNotes(keyName) {
+    const rootIndex = CHROMATIC_NOTES.indexOf(keyName);
+    const safeRoot = rootIndex >= 0 ? rootIndex : CHROMATIC_NOTES.indexOf("A");
+    return MAJOR_SCALE_STEPS.map((step) => CHROMATIC_NOTES[(safeRoot + step) % 12]);
+  }
+
+  function buildChordSpec(options) {
+    const key = options.key || "A";
+    const degree = Math.max(0, Math.min(6, Number(options.degree) || 0));
+    const quality = options.quality === "minor" ? "minor" : "major";
+    const voicing = options.voicing || "root";
+    const octave = options.octave === "low" ? "low" : "high";
+
+    const keyIdx = CHROMATIC_NOTES.indexOf(key);
+    const safeKeyIdx = keyIdx >= 0 ? keyIdx : 9; // A
+    const rootPitchClass = (safeKeyIdx + MAJOR_SCALE_STEPS[degree]) % 12;
+    const rootNote = CHROMATIC_NOTES[rootPitchClass];
+
+    // Base MIDI octave: Low -> C3..B3 (48..59), High -> C4..B4 (60..71)
+    const baseOctaveMidi = octave === "low" ? 48 : 60;
+    const rootMidi = baseOctaveMidi + rootPitchClass;
+
+    const third = quality === "minor" ? 3 : 4;
+    const fifth = 7;
+    let intervals;
+    let suffix;
+
+    if (voicing === "first") {
+      intervals = [third, fifth, 12];
+      suffix = quality === "minor" ? "Min (1st)" : "Maj (1st)";
+    } else if (voicing === "maj7") {
+      intervals = [0, third, fifth, 11];
+      suffix = quality === "minor" ? "Min Maj7" : "Maj 7";
+    } else if (voicing === "dom7") {
+      intervals = [0, third, fifth, 10];
+      suffix = quality === "minor" ? "Min 7" : "Dom 7";
+    } else {
+      intervals = [0, third, fifth];
+      suffix = quality === "minor" ? "Min" : "Maj";
     }
+
+    const midiNotes = intervals.map((step) => rootMidi + step);
+    const frequencies = midiNotes.map(midiToFreq);
+    const label = `${rootNote} ${suffix}`;
+    const signature = `${rootNote}:${quality}:${voicing}:${octave}:${currentPresetId}`;
+
+    return {
+      key,
+      degree,
+      rootNote,
+      quality,
+      voicing,
+      octave,
+      label,
+      midiNotes,
+      frequencies,
+      signature
+    };
   }
 
-  function notifyStateChange() {
-    const state = {
+  function notify() {
+    const snapshot = {
       enabled,
-      contextState: audioCtx ? audioCtx.state : "uninitialized",
-      activeCount: activeVoices.size,
-      preset: currentPresetId,
-      volume: masterVolume,
       muted,
-      brightness,
-      effectiveGain: getEffectiveMasterGain()
+      volume: masterVolume,
+      preset: currentPresetId,
+      activeChord: currentChordSignature,
+      activeVoiceCount: liveChordVoices.length
     };
     stateListeners.forEach((fn) => {
       try {
-        fn(state);
+        fn(snapshot);
       } catch (_err) {
-        // Ignore listener errors so audio engine stays resilient.
+        // Ignore listener errors.
       }
     });
+  }
+
+  function applyMasterGain() {
+    if (!audioCtx || !masterGain) return;
+    const now = audioCtx.currentTime;
+    const target = muted ? 0 : masterVolume;
+    try {
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(target, now, 0.015);
+    } catch (_err) {
+      masterGain.gain.setValueAtTime(target, now);
+    }
   }
 
   function ensureContext() {
@@ -126,128 +195,50 @@
 
     audioCtx = new AudioCtx();
     masterGain = audioCtx.createGain();
-    masterGain.gain.setValueAtTime(getEffectiveMasterGain(), audioCtx.currentTime);
+    masterGain.gain.setValueAtTime(muted ? 0 : masterVolume, audioCtx.currentTime);
 
     compressor = audioCtx.createDynamicsCompressor();
-    compressor.threshold.setValueAtTime(-14, audioCtx.currentTime);
-    compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+    compressor.threshold.setValueAtTime(-16, audioCtx.currentTime);
+    compressor.knee.setValueAtTime(20, audioCtx.currentTime);
     compressor.ratio.setValueAtTime(4, audioCtx.currentTime);
     compressor.attack.setValueAtTime(0.005, audioCtx.currentTime);
-    compressor.release.setValueAtTime(0.12, audioCtx.currentTime);
+    compressor.release.setValueAtTime(0.14, audioCtx.currentTime);
+
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    analyserBuffer = new Uint8Array(analyser.frequencyBinCount);
 
     masterGain.connect(compressor);
-    compressor.connect(audioCtx.destination);
+    compressor.connect(analyser);
+    analyser.connect(audioCtx.destination);
     return audioCtx;
   }
 
   async function enable() {
     const ctx = ensureContext();
     if (!ctx) return false;
-
     if (ctx.state === "suspended") {
       try {
         await ctx.resume();
       } catch (_err) {
-        // Browsers may require a user gesture before resuming.
+        // Requires user gesture on some browsers.
       }
     }
-
-    enabled = ctx.state === "running" || ctx.state === "suspended";
-    applyMasterGain(false);
-    notifyStateChange();
-    return enabled;
+    enabled = true;
+    applyMasterGain();
+    notify();
+    return ctx.state === "running";
   }
 
-  function isEnabled() {
-    return enabled && Boolean(audioCtx);
-  }
-
-  function getNoteInfo(laneIndex) {
-    return NOTES[laneIndex] || null;
-  }
-
-  function getPreset() {
-    return currentPresetId;
-  }
-
-  function setPreset(presetId) {
-    if (!PRESETS[presetId]) return false;
-    currentPresetId = presetId;
-    const preset = PRESETS[presetId];
-
-    if (audioCtx && (activeVoices.size > 0 || loopVoices.size > 0)) {
-      const now = audioCtx.currentTime;
-      activeVoices.forEach((voice) => {
-        voice.applyPreset(preset, now);
-      });
-      loopVoices.forEach((voice) => {
-        voice.applyPreset(preset, now);
-      });
-    }
-
-    notifyStateChange();
-    return true;
-  }
-
-  function getVolume() {
-    return masterVolume;
-  }
-
-  function setVolume(value) {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return masterVolume;
-    masterVolume = Math.max(0, Math.min(1, numeric));
-    applyMasterGain(false);
-    notifyStateChange();
-    return masterVolume;
-  }
-
-  function isMuted() {
-    return muted;
-  }
-
-  function setMuted(nextMuted) {
-    muted = Boolean(nextMuted);
-    applyMasterGain(false);
-    notifyStateChange();
-    return muted;
-  }
-
-  function toggleMute() {
-    return setMuted(!muted);
-  }
-
-  function getBrightness() {
-    return brightness;
-  }
-
-  function setBrightness(value) {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return brightness;
-    brightness = Math.max(0, Math.min(1, numeric));
-    if (audioCtx && activeVoices.size > 0) {
-      const now = audioCtx.currentTime;
-      activeVoices.forEach((voice) => {
-        voice.applyBrightness(brightness, now);
-      });
-    }
-    notifyStateChange();
-    return brightness;
-  }
-
-  function getCurrentFilterCutoff() {
-    const preset = PRESETS[currentPresetId] || PRESETS.cotton;
-    return scaleCutoff(preset.filterSustain, brightness);
-  }
-
-  function createVoice(ctx, frequency, preset) {
+  function createChordVoice(ctx, frequency, preset) {
     const now = ctx.currentTime;
     const voiceGain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(scaleCutoff(preset.filterStart, brightness), now);
+    filter.frequency.setValueAtTime(preset.filterStart, now);
     filter.frequency.exponentialRampToValueAtTime(
-      Math.max(80, scaleCutoff(preset.filterSustain, brightness)),
+      Math.max(120, preset.filterSustain),
       now + preset.filterDecay
     );
     filter.Q.setValueAtTime(preset.filterQ, now);
@@ -255,13 +246,16 @@
     const oscMain = ctx.createOscillator();
     oscMain.type = preset.mainWave;
     oscMain.frequency.setValueAtTime(frequency, now);
+    oscMain.detune.setValueAtTime(-preset.detuneCents, now);
 
-    const oscHarmonic = ctx.createOscillator();
-    oscHarmonic.type = preset.harmonicWave;
-    oscHarmonic.frequency.setValueAtTime(frequency * preset.harmonicMultiplier, now);
+    const oscSub = ctx.createOscillator();
+    oscSub.type = preset.subWave;
+    const subRatio = preset.subOctaveShift ? Math.pow(2, preset.subOctaveShift / 12) : 1;
+    oscSub.frequency.setValueAtTime(frequency * subRatio, now);
+    oscSub.detune.setValueAtTime(preset.detuneCents, now);
 
-    const harmonicGain = ctx.createGain();
-    harmonicGain.gain.setValueAtTime(preset.harmonicGain, now);
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(preset.subGain, now);
 
     voiceGain.gain.setValueAtTime(0.0001, now);
     voiceGain.gain.linearRampToValueAtTime(preset.peakGain, now + preset.attack);
@@ -271,313 +265,144 @@
     );
 
     oscMain.connect(filter);
-    oscHarmonic.connect(harmonicGain);
-    harmonicGain.connect(filter);
+    oscSub.connect(subGain);
+    subGain.connect(filter);
     filter.connect(voiceGain);
     voiceGain.connect(masterGain);
 
     oscMain.start(now);
-    oscHarmonic.start(now);
+    oscSub.start(now);
 
     let released = false;
-    let voicePreset = preset;
-
-    const cleanupNodes = () => {
+    const cleanup = () => {
       try {
         oscMain.disconnect();
-        oscHarmonic.disconnect();
-        harmonicGain.disconnect();
+        oscSub.disconnect();
+        subGain.disconnect();
         filter.disconnect();
         voiceGain.disconnect();
       } catch (_err) {
-        // Nodes may already be disconnected.
+        // Already disconnected.
       }
     };
-
-    oscMain.onended = cleanupNodes;
+    oscMain.onended = cleanup;
 
     return {
-      frequency,
-      oscillators: [oscMain, oscHarmonic],
-      voiceGain,
-      filter,
-      getPresetId() {
-        return voicePreset.id;
-      },
-      applyPreset(nextPreset, time) {
-        if (released) return;
-        voicePreset = nextPreset;
-        const t = typeof time === "number" ? time : ctx.currentTime;
-        try {
-          oscMain.type = nextPreset.mainWave;
-          oscHarmonic.type = nextPreset.harmonicWave;
-          oscHarmonic.frequency.setTargetAtTime(
-            frequency * nextPreset.harmonicMultiplier,
-            t,
-            0.015
-          );
-          harmonicGain.gain.setTargetAtTime(nextPreset.harmonicGain, t, 0.02);
-          filter.frequency.cancelScheduledValues(t);
-          filter.frequency.setTargetAtTime(
-            scaleCutoff(nextPreset.filterSustain, brightness),
-            t,
-            0.03
-          );
-          filter.Q.setTargetAtTime(nextPreset.filterQ, t, 0.03);
-          voiceGain.gain.cancelScheduledValues(t);
-          voiceGain.gain.setTargetAtTime(nextPreset.sustainGain, t, 0.03);
-        } catch (_err) {
-          // Safeguard against browser parameter scheduling edge cases.
-        }
-      },
-      applyBrightness(nextBrightness, time) {
-        if (released) return;
-        const t = typeof time === "number" ? time : ctx.currentTime;
-        try {
-          filter.frequency.cancelScheduledValues(t);
-          filter.frequency.setTargetAtTime(
-            scaleCutoff(voicePreset.filterSustain, nextBrightness),
-            t,
-            0.04
-          );
-        } catch (_err) {
-          // Safeguard against browser parameter scheduling edge cases.
-        }
-      },
       release(customRelease) {
         if (released) return;
         released = true;
-        const releaseTime =
-          typeof customRelease === "number" ? customRelease : voicePreset.release;
+        const releaseTime = typeof customRelease === "number" ? customRelease : preset.release;
         const t = ctx.currentTime;
-        const gainParam = voiceGain.gain;
-
+        const g = voiceGain.gain;
         try {
-          if (typeof gainParam.cancelAndHoldAtTime === "function") {
-            gainParam.cancelAndHoldAtTime(t);
+          if (typeof g.cancelAndHoldAtTime === "function") {
+            g.cancelAndHoldAtTime(t);
           } else {
-            gainParam.cancelScheduledValues(t);
-            gainParam.setValueAtTime(Math.max(gainParam.value, 0.0001), t);
+            g.cancelScheduledValues(t);
+            g.setValueAtTime(Math.max(g.value, 0.0001), t);
           }
-          gainParam.linearRampToValueAtTime(0.0001, t + releaseTime);
+          g.linearRampToValueAtTime(0.0001, t + releaseTime);
         } catch (_err) {
-          gainParam.setValueAtTime(0.0001, t);
+          g.setValueAtTime(0.0001, t);
         }
 
         const stopAt = t + releaseTime + 0.03;
         try {
           oscMain.stop(stopAt);
-          oscHarmonic.stop(stopAt);
+          oscSub.stop(stopAt);
         } catch (_err) {
-          cleanupNodes();
+          cleanup();
         }
       }
     };
   }
 
-  function getCurrentTime() {
-    const ctx = ensureContext();
-    return ctx ? ctx.currentTime : 0;
+  function releaseLiveVoices(customRelease) {
+    if (liveChordVoices.length === 0) return;
+    const old = liveChordVoices;
+    liveChordVoices = [];
+    old.forEach((v) => v.release(customRelease));
   }
 
-  function scheduleNote(laneIndex, voiceId, startTime, durationSeconds) {
-    const info = getNoteInfo(laneIndex);
-    if (!info) return null;
-
-    const ctx = ensureContext();
-    if (!ctx) return null;
-
-    if (!enabled) {
-      enabled = true;
+  function playChord(spec) {
+    if (!spec || !Array.isArray(spec.frequencies) || spec.frequencies.length === 0) {
+      stopChord();
+      return false;
     }
 
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
+    if (currentChordSignature === spec.signature && liveChordVoices.length > 0) {
+      return true;
     }
-
-    const preset = PRESETS[currentPresetId] || PRESETS.cotton;
-    const now = ctx.currentTime;
-    const startAt = Math.max(now, Number(startTime));
-    const safeDuration = Math.max(0.05, Number(durationSeconds) || 0.25);
-    const releaseAt = startAt + safeDuration;
-    const stopAt = releaseAt + preset.release + 0.03;
-
-    const voiceGain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(preset.filterStart, startAt);
-    filter.frequency.exponentialRampToValueAtTime(
-      Math.max(80, preset.filterSustain),
-      startAt + preset.filterDecay
-    );
-    filter.Q.setValueAtTime(preset.filterQ, startAt);
-
-    const oscMain = ctx.createOscillator();
-    oscMain.type = preset.mainWave;
-    oscMain.frequency.setValueAtTime(info.frequency, startAt);
-
-    const oscHarmonic = ctx.createOscillator();
-    oscHarmonic.type = preset.harmonicWave;
-    oscHarmonic.frequency.setValueAtTime(
-      info.frequency * preset.harmonicMultiplier,
-      startAt
-    );
-
-    const harmonicGain = ctx.createGain();
-    harmonicGain.gain.setValueAtTime(preset.harmonicGain, startAt);
-
-    voiceGain.gain.setValueAtTime(0.0001, startAt);
-    voiceGain.gain.linearRampToValueAtTime(preset.peakGain, startAt + preset.attack);
-    const decayEnd = Math.min(releaseAt, startAt + preset.attack + preset.decay);
-    voiceGain.gain.exponentialRampToValueAtTime(
-      Math.max(0.001, preset.sustainGain),
-      Math.max(startAt + preset.attack + 0.005, decayEnd)
-    );
-    voiceGain.gain.setValueAtTime(Math.max(0.001, preset.sustainGain), releaseAt);
-    voiceGain.gain.linearRampToValueAtTime(0.0001, releaseAt + preset.release);
-
-    oscMain.connect(filter);
-    oscHarmonic.connect(harmonicGain);
-    harmonicGain.connect(filter);
-    filter.connect(voiceGain);
-    voiceGain.connect(masterGain);
-
-    oscMain.start(startAt);
-    oscHarmonic.start(startAt);
-    oscMain.stop(stopAt);
-    oscHarmonic.stop(stopAt);
-
-    let stopped = false;
-    const handle = {
-      laneIndex,
-      voiceId: voiceId || `loop:${laneIndex}:${startAt.toFixed(4)}`,
-      startAt,
-      releaseAt,
-      applyPreset(nextPreset, time) {
-        if (stopped) return;
-        const t = typeof time === "number" ? time : ctx.currentTime;
-        try {
-          oscMain.type = nextPreset.mainWave;
-          oscHarmonic.type = nextPreset.harmonicWave;
-          harmonicGain.gain.setTargetAtTime(nextPreset.harmonicGain, t, 0.02);
-          filter.frequency.setTargetAtTime(nextPreset.filterSustain, t, 0.03);
-          filter.Q.setTargetAtTime(nextPreset.filterQ, t, 0.03);
-        } catch (_err) {
-          // Ignore parameter scheduling edge cases on finished nodes.
-        }
-      },
-      cancel() {
-        if (stopped) return;
-        stopped = true;
-        loopVoices.delete(handle);
-        const t = ctx.currentTime;
-        try {
-          voiceGain.gain.cancelScheduledValues(t);
-          voiceGain.gain.setValueAtTime(Math.max(voiceGain.gain.value, 0.0001), t);
-          voiceGain.gain.linearRampToValueAtTime(0.0001, t + 0.025);
-          oscMain.stop(t + 0.035);
-          oscHarmonic.stop(t + 0.035);
-        } catch (_err) {
-          try {
-            oscMain.disconnect();
-            oscHarmonic.disconnect();
-            harmonicGain.disconnect();
-            filter.disconnect();
-            voiceGain.disconnect();
-          } catch (_e2) {
-            // Already disconnected.
-          }
-        }
-      }
-    };
-
-    oscMain.onended = () => {
-      stopped = true;
-      loopVoices.delete(handle);
-      try {
-        oscMain.disconnect();
-        oscHarmonic.disconnect();
-        harmonicGain.disconnect();
-        filter.disconnect();
-        voiceGain.disconnect();
-      } catch (_err) {
-        // Nodes already disconnected.
-      }
-    };
-
-    loopVoices.add(handle);
-    return handle;
-  }
-
-  function stopLoopVoices() {
-    if (loopVoices.size === 0) return;
-    const handles = Array.from(loopVoices);
-    loopVoices.clear();
-    handles.forEach((h) => h.cancel());
-  }
-
-  function getLoopVoiceCount() {
-    return loopVoices.size;
-  }
-
-  function startNote(laneIndex, voiceId) {
-    const info = getNoteInfo(laneIndex);
-    if (!info) return false;
 
     const ctx = ensureContext();
     if (!ctx) return false;
-
-    if (!enabled) {
-      enabled = true;
-    }
-
+    enabled = true;
     if (ctx.state === "suspended") {
       ctx.resume().catch(() => {});
     }
 
-    const key = voiceId || `lane:${laneIndex}`;
-    if (activeVoices.has(key)) {
-      stopNote(key, 0.04);
-    }
+    releaseLiveVoices(0.14);
 
-    const preset = PRESETS[currentPresetId] || PRESETS.cotton;
-    const voice = createVoice(ctx, info.frequency, preset);
-    voice.laneIndex = laneIndex;
-    voice.voiceId = key;
-    activeVoices.set(key, voice);
-    notifyStateChange();
+    const preset = PRESETS[currentPresetId] || PRESETS["warm-synth"];
+    liveChordVoices = spec.frequencies.map((freq) => createChordVoice(ctx, freq, preset));
+    currentChordSignature = spec.signature;
+    notify();
     return true;
   }
 
-  function stopNote(voiceId, customRelease) {
-    const voice = activeVoices.get(voiceId);
-    if (!voice) return false;
-    activeVoices.delete(voiceId);
-    voice.release(customRelease);
-    notifyStateChange();
+  function stopChord(customRelease) {
+    if (liveChordVoices.length === 0 && currentChordSignature === null) return;
+    releaseLiveVoices(customRelease);
+    currentChordSignature = null;
+    notify();
+  }
+
+  function setPreset(presetId) {
+    if (!PRESETS[presetId]) return false;
+    currentPresetId = presetId;
+    notify();
     return true;
   }
 
-  function stopAll(customRelease) {
-    if (activeVoices.size === 0) return;
-    const entries = Array.from(activeVoices.entries());
-    activeVoices.clear();
-    entries.forEach(([, voice]) => {
-      voice.release(customRelease);
-    });
-    notifyStateChange();
+  function getPreset() {
+    return currentPresetId;
   }
 
-  function getActiveVoiceIds() {
-    return Array.from(activeVoices.keys());
+  function setMuted(nextMuted) {
+    muted = Boolean(nextMuted);
+    applyMasterGain();
+    notify();
+    return muted;
+  }
+
+  function toggleMute() {
+    return setMuted(!muted);
+  }
+
+  function isMuted() {
+    return muted;
+  }
+
+  function isEnabled() {
+    return enabled && Boolean(audioCtx);
   }
 
   function getActiveVoiceCount() {
-    return activeVoices.size;
+    return liveChordVoices.length;
   }
 
-  function getActiveVoicePresets() {
-    return Array.from(activeVoices.values()).map((v) => v.getPresetId());
+  function getAudioLevel() {
+    if (!analyser || !analyserBuffer || muted || !audioCtx || audioCtx.state !== "running") {
+      return 0;
+    }
+    analyser.getByteTimeDomainData(analyserBuffer);
+    let sumSq = 0;
+    for (let i = 0; i < analyserBuffer.length; i += 1) {
+      const normalized = (analyserBuffer[i] - 128) / 128;
+      sumSq += normalized * normalized;
+    }
+    const rms = Math.sqrt(sumSq / analyserBuffer.length);
+    return Math.min(1, rms * 3.4);
   }
 
   function onStateChange(listener) {
@@ -586,31 +411,22 @@
   }
 
   window.HabiAudio = {
-    NOTES,
+    CHROMATIC_NOTES,
+    MAJOR_SCALE_STEPS,
     PRESETS,
+    getScaleNotes,
+    buildChordSpec,
     enable,
     isEnabled,
-    getCurrentTime,
-    getPreset,
+    playChord,
+    stopChord,
     setPreset,
-    getVolume,
-    setVolume,
-    isMuted,
+    getPreset,
     setMuted,
     toggleMute,
-    getBrightness,
-    setBrightness,
-    getCurrentFilterCutoff,
-    getEffectiveMasterGain,
-    startNote,
-    stopNote,
-    stopAll,
-    scheduleNote,
-    stopLoopVoices,
-    getLoopVoiceCount,
-    getActiveVoiceIds,
+    isMuted,
     getActiveVoiceCount,
-    getActiveVoicePresets,
+    getAudioLevel,
     onStateChange
   };
 })();

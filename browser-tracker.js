@@ -248,7 +248,9 @@
     }
 
     const onFrame = options && typeof options.onFrame === "function" ? options.onFrame : null;
-    const videoEl = document.getElementById("local-camera-video");
+    const videoEl =
+      document.getElementById("camera-video") ||
+      document.getElementById("local-camera-video");
     if (!videoEl) {
       throw new Error("Camera video element not found.");
     }
@@ -346,7 +348,9 @@
       mediaStream.getTracks().forEach((t) => t.stop());
       mediaStream = null;
     }
-    const videoEl = document.getElementById("local-camera-video");
+    const videoEl =
+      document.getElementById("camera-video") ||
+      document.getElementById("local-camera-video");
     if (videoEl) {
       videoEl.srcObject = null;
       videoEl.hidden = true;
