@@ -201,10 +201,68 @@
         </div>
       </section>
     </main>
+
+    <section class="looper-panel" aria-label="Four-bar loop recorder">
+      <div class="looper-header">
+        <div class="looper-transport" role="group" aria-label="Loop transport controls">
+          <button
+            type="button"
+            id="loop-record"
+            class="loop-button loop-button--record"
+            aria-pressed="false"
+          >
+            <span class="record-dot" aria-hidden="true"></span>
+            Record
+          </button>
+          <button
+            type="button"
+            id="loop-stop"
+            class="loop-button"
+            disabled
+          >
+            Stop
+          </button>
+          <button
+            type="button"
+            id="loop-play"
+            class="loop-button loop-button--play"
+            aria-pressed="false"
+            disabled
+          >
+            Play
+          </button>
+          <button
+            type="button"
+            id="loop-clear"
+            class="loop-button"
+            disabled
+          >
+            Clear
+          </button>
+        </div>
+
+        <div class="looper-meta">
+          <span class="looper-tempo">90 BPM · 4/4</span>
+          <span id="loop-status" class="looper-status" role="status" aria-live="polite" data-mode="idle">Ready</span>
+        </div>
+      </div>
+
+      <div class="loop-strip" id="loop-strip" aria-label="Four-bar loop thread strip">
+        <div class="loop-bars" aria-hidden="true">
+          <div class="loop-bar"><span class="loop-bar-label">Bar 1</span></div>
+          <div class="loop-bar"><span class="loop-bar-label">Bar 2</span></div>
+          <div class="loop-bar"><span class="loop-bar-label">Bar 3</span></div>
+          <div class="loop-bar"><span class="loop-bar-label">Bar 4</span></div>
+        </div>
+        <div class="loop-threads" id="loop-threads" aria-label="Recorded note threads"></div>
+        <div class="loop-playhead" id="loop-playhead" aria-hidden="true"></div>
+      </div>
+    </section>
   </div>
 
   <script src="audio.js"></script>
   <script src="gesture.js"></script>
+  <script src="looper.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
