@@ -270,6 +270,81 @@ body {
   border-color: rgba(242, 169, 59, 0.4);
 }
 
+.help-popover {
+  position: fixed;
+  left: 14px;
+  bottom: 58px;
+  z-index: 15;
+  width: min(330px, calc(100vw - 28px));
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: rgba(20, 22, 25, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  color: var(--text-light);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+}
+
+.help-popover[hidden] {
+  display: none;
+}
+
+.help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.help-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--amber);
+}
+
+.help-close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.help-close:hover {
+  color: var(--amber-bright);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.help-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: rgba(235, 238, 242, 0.86);
+}
+
+.help-body p {
+  margin: 0;
+}
+
+.help-body strong {
+  color: var(--amber);
+}
+
+.help-keys code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--amber-bright);
+}
+
 .stage-credit {
   position: fixed;
   right: 14px;

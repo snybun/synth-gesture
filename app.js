@@ -358,8 +358,158 @@
     window.HabiGesture.startTracking();
   }
 
+  function initSidebarInteractions() {
+    if (!window.HabiGesture) return;
+
+    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+      const deg = Number(row.dataset.degree);
+      const release = () => {
+        if (window.HabiGesture.getState().manualOverrideActive) {
+          window.HabiGesture.setManualDegree(null);
+        }
+      };
+
+      row.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        if (window.HabiAudio) window.HabiAudio.enable();
+        try {
+          row.setPointerCapture(event.pointerId);
+        } catch (_err) {
+          // Synthetic pointer events may not have active capture.
+        }
+        window.HabiGesture.setManualDegree(deg);
+      });
+
+      row.addEventListener("pointerup", release);
+      row.addEventListener("pointercancel", release);
+      row.addEventListener("lostpointercapture", release);
+    });
+
+    const minorBtn = document.getElementById("quality-minor");
+    const majorBtn = document.getElementById("quality-major");
+    if (minorBtn) minorBtn.addEventListener("click", () => window.HabiGesture.setQuality("minor"));
+    if (majorBtn) majorBtn.addEventListener("click", () => window.HabiGesture.setQuality("major"));
+
+    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        if (row.dataset.voicing) {
+          window.HabiGesture.setVoicing(row.dataset.voicing);
+        }
+      });
+    });
+
+    const lowBtn = document.getElementById("octave-low");
+    const highBtn = document.getElementById("octave-high");
+    if (lowBtn) lowBtn.addEventListener("click", () => window.HabiGesture.setOctave("low"));
+    if (highBtn) highBtn.addEventListener("click", () => window.HabiGesture.setOctave("high"));
+  }
+
+  function initHelpPopover() {
+    const toggle = document.getElementById("help-toggle");
+    const popover = document.getElementById("help-popover");
+    const closeBtn = document.getElementById("help-close");
+    if (!toggle || !popover) return;
+
+    const setOpen = (open, restoreFocus) => {
+      popover.hidden = !open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open && restoreFocus) {
+        toggle.focus();
+      }
+    };
+
+    toggle.addEventListener("click", () => {
+      setOpen(popover.hidden, false);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        setOpen(false, true);
+      });
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !popover.hidden) {
+        event.preventDefault();
+        setOpen(false, true);
+      }
+    });
+  }
+
+  function initKeyboardControls() {
+    const heldDegrees = new Set();
+
+    const syncKeyboardDegree = () => {
+      if (!window.HabiGesture) return;
+      if (heldDegrees.size === 0) {
+        window.HabiGesture.setManualDegree(null);
+      } else {
+        const latest = Array.from(heldDegrees)[heldDegrees.size - 1];
+        window.HabiGesture.setManualDegree(latest);
+      }
+    };
+
+    window.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof Element && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key >= "1" && key <= "7") {
+        if (event.repeat) return;
+        const deg = Number(key) - 1;
+        heldDegrees.add(deg);
+        syncKeyboardDegree();
+        return;
+      }
+
+      if (!window.HabiGesture) return;
+      if (key === "z") window.HabiGesture.setQuality("minor");
+      else if (key === "x") window.HabiGesture.setQuality("major");
+      else if (key === "q") window.HabiGesture.setVoicing("root");
+      else if (key === "w") window.HabiGesture.setVoicing("first");
+      else if (key === "e") window.HabiGesture.setVoicing("maj7");
+      else if (key === "r") window.HabiGesture.setVoicing("dom7");
+      else if (key === "o") {
+        const cur = window.HabiGesture.getState().octave;
+        window.HabiGesture.setOctave(cur === "low" ? "high" : "low");
+      } else if (key === "g") {
+        guideOpen = !guideOpen;
+        updateGuideVisibility();
+      } else if (key === "m" && window.HabiAudio) {
+        window.HabiAudio.toggleMute();
+        updateMuteMeterUI();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key;
+      if (key >= "1" && key <= "7") {
+        const deg = Number(key) - 1;
+        if (heldDegrees.delete(deg)) {
+          syncKeyboardDegree();
+        }
+      }
+    });
+
+    window.addEventListener("blur", () => {
+      heldDegrees.clear();
+      if (window.HabiGesture) {
+        window.HabiGesture.setManualDegree(null);
+      }
+      if (window.HabiAudio) {
+        window.HabiAudio.stopChord(0.08);
+      }
+    });
+  }
+
   function init() {
     initControls();
+    initSidebarInteractions();
+    initHelpPopover();
+    initKeyboardControls();
     initTrackerBridge();
     startLevelMeterLoop();
     updateMuteMeterUI();
