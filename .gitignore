@@ -1,0 +1,18 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Downloaded MediaPipe models
+backend/models/*.task
+*.task
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

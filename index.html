@@ -83,6 +83,26 @@
         </div>
       </div>
 
+      <div class="tracking-group" aria-label="Hand tracking controls">
+        <button
+          type="button"
+          id="tracking-toggle"
+          class="tracking-button"
+          aria-pressed="false"
+        >
+          Start Tracking
+        </button>
+        <span
+          id="tracking-status"
+          class="tracking-status is-off"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="tracking-dot" aria-hidden="true"></span>
+          <span class="tracking-status-text">Off</span>
+        </span>
+      </div>
+
       <div class="volume-group">
         <button
           type="button"
@@ -241,6 +261,7 @@
   </div>
 
   <script src="audio.js"></script>
+  <script src="gesture.js"></script>
   <script src="looper.js"></script>
   <script src="app.js"></script>
 </body>
