@@ -157,8 +157,8 @@
       });
     };
 
-    drawHand(frame.left, "rgba(242, 169, 59, 0.78)", "#ffc966");
-    drawHand(frame.right, "rgba(120, 200, 255, 0.78)", "#8be0ff");
+    drawHand(frame.left, "rgba(255, 92, 168, 0.88)", "#ff94c8");
+    drawHand(frame.right, "rgba(56, 189, 248, 0.88)", "#7dd3fc");
     ctx.restore();
   }
 
