@@ -58,10 +58,18 @@
 
   function updateMuteMeterUI() {
     const meter = document.getElementById("level-meter");
-    if (!meter || !window.HabiAudio) return;
+    const drawerMute = document.getElementById("drawer-mute");
+    if (!window.HabiAudio) return;
     const muted = window.HabiAudio.isMuted();
-    meter.classList.toggle("is-muted", muted);
-    meter.setAttribute("aria-pressed", muted ? "true" : "false");
+    if (meter) {
+      meter.classList.toggle("is-muted", muted);
+      meter.setAttribute("aria-pressed", muted ? "true" : "false");
+    }
+    if (drawerMute) {
+      drawerMute.classList.toggle("is-active", muted);
+      drawerMute.setAttribute("aria-pressed", muted ? "true" : "false");
+      drawerMute.textContent = muted ? "Unmute Audio" : "Mute Audio";
+    }
   }
 
   function startLevelMeterLoop() {
@@ -505,8 +513,60 @@
     });
   }
 
+  function initMenuDrawer() {
+    const toggle = document.getElementById("menu-toggle");
+    const drawer = document.getElementById("control-drawer");
+    const closeBtn = document.getElementById("drawer-close");
+    const backdrop = document.getElementById("drawer-backdrop");
+    const drawerMute = document.getElementById("drawer-mute");
+    if (!toggle || !drawer) return;
+
+    const setOpen = (open, restoreFocus) => {
+      drawer.hidden = !open;
+      if (backdrop) backdrop.hidden = !open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", open ? "Close menu sidebar" : "Open menu sidebar");
+      if (!open && restoreFocus) {
+        toggle.focus();
+      }
+    };
+
+    toggle.addEventListener("click", () => {
+      setOpen(drawer.hidden, false);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        setOpen(false, true);
+      });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener("click", () => {
+        setOpen(false, false);
+      });
+    }
+
+    if (drawerMute) {
+      drawerMute.addEventListener("click", () => {
+        if (window.HabiAudio) {
+          window.HabiAudio.toggleMute();
+          updateMuteMeterUI();
+        }
+      });
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !drawer.hidden) {
+        event.preventDefault();
+        setOpen(false, true);
+      }
+    });
+  }
+
   function init() {
     initControls();
+    initMenuDrawer();
     initSidebarInteractions();
     initHelpPopover();
     initKeyboardControls();

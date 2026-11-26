@@ -20,43 +20,81 @@
       </div>
     </div>
 
-    <div class="hud-top-left" role="toolbar" aria-label="Synthesizer controls">
+    <div class="hud-top-left" role="toolbar" aria-label="Menu and quick status">
+      <button
+        type="button"
+        id="menu-toggle"
+        class="hamburger-button"
+        aria-label="Open menu sidebar"
+        aria-expanded="false"
+        aria-controls="control-drawer"
+      >
+        <span class="hamburger-lines" aria-hidden="true">
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+        </span>
+      </button>
+
       <button type="button" id="mode-button" class="hud-pill hud-pill--mode" aria-pressed="false">
         <span aria-hidden="true">✨</span>
         <span id="mode-label">enable sound</span>
         <span aria-hidden="true">✨</span>
       </button>
-
-      <div class="hud-select-wrap">
-        <select id="key-select" class="hud-select" aria-label="Musical key">
-          <option value="A" selected>A</option>
-          <option value="A#">A#</option>
-          <option value="B">B</option>
-          <option value="C">C</option>
-          <option value="C#">C#</option>
-          <option value="D">D</option>
-          <option value="D#">D#</option>
-          <option value="E">E</option>
-          <option value="F">F</option>
-          <option value="F#">F#</option>
-          <option value="G">G</option>
-          <option value="G#">G#</option>
-        </select>
-      </div>
-
-      <div class="hud-select-wrap">
-        <select id="synth-select" class="hud-select" aria-label="Synth tone">
-          <option value="warm-synth" selected>Warm Synth</option>
-          <option value="cotton-pad">Cotton Pad</option>
-          <option value="copper-pluck">Copper Pluck</option>
-          <option value="electric-keys">Electric Keys</option>
-        </select>
-      </div>
-
-      <button type="button" id="guide-toggle" class="hud-pill" aria-expanded="true" aria-controls="left-sidebar right-sidebar">
-        Close Guide
-      </button>
     </div>
+
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+    <nav class="control-drawer" id="control-drawer" aria-label="Synth settings sidebar" hidden>
+      <div class="drawer-header">
+        <div class="drawer-brand">
+          <span class="drawer-title">HABI</span>
+          <span class="drawer-subtitle">Gesture Chord Synth</span>
+        </div>
+        <button type="button" id="drawer-close" class="drawer-close" aria-label="Close menu sidebar">×</button>
+      </div>
+
+      <div class="drawer-section">
+        <label class="drawer-label" for="key-select">KEY</label>
+        <div class="hud-select-wrap hud-select-wrap--full">
+          <select id="key-select" class="hud-select hud-select--full" aria-label="Musical key">
+            <option value="A" selected>A Major Scale</option>
+            <option value="A#">A# Major Scale</option>
+            <option value="B">B Major Scale</option>
+            <option value="C">C Major Scale</option>
+            <option value="C#">C# Major Scale</option>
+            <option value="D">D Major Scale</option>
+            <option value="D#">D# Major Scale</option>
+            <option value="E">E Major Scale</option>
+            <option value="F">F Major Scale</option>
+            <option value="F#">F# Major Scale</option>
+            <option value="G">G Major Scale</option>
+            <option value="G#">G# Major Scale</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <label class="drawer-label" for="synth-select">SYNTH TONE</label>
+        <div class="hud-select-wrap hud-select-wrap--full">
+          <select id="synth-select" class="hud-select hud-select--full" aria-label="Synth tone">
+            <option value="warm-synth" selected>Warm Synth</option>
+            <option value="cotton-pad">Cotton Pad</option>
+            <option value="copper-pluck">Copper Pluck</option>
+            <option value="electric-keys">Electric Keys</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="drawer-section drawer-actions">
+        <button type="button" id="guide-toggle" class="hud-pill hud-pill--full" aria-expanded="true" aria-controls="left-sidebar right-sidebar">
+          Close Guide
+        </button>
+        <button type="button" id="drawer-mute" class="hud-pill hud-pill--full" aria-pressed="false">
+          Mute Audio
+        </button>
+      </div>
+    </nav>
 
     <aside class="hand-sidebar hand-sidebar--left" id="left-sidebar" aria-label="Left hand note guide">
       <div class="sidebar-header">LEFT HAND</div>
