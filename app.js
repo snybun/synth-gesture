@@ -18,7 +18,7 @@
   function updateGuideHighlights(state) {
     if (!state) return;
 
-    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+    document.querySelectorAll("#left-guide-rows [data-degree]").forEach((row) => {
       const deg = Number(row.dataset.degree);
       const active = state.degree === deg;
       row.classList.toggle("is-active", active);
@@ -34,10 +34,10 @@
       majorBtn.setAttribute("aria-pressed", state.quality === "major" ? "true" : "false");
     }
 
-    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
-      const active = row.dataset.voicing === state.voicing;
-      row.classList.toggle("is-active", active);
-      row.setAttribute("aria-pressed", active ? "true" : "false");
+    document.querySelectorAll("#right-guide-rows [data-voicing]").forEach((pad) => {
+      const active = pad.dataset.voicing === state.voicing;
+      pad.classList.toggle("is-active", active);
+      pad.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
     const lowBtn = document.getElementById("octave-low");
@@ -57,13 +57,17 @@
   }
 
   function updateMuteMeterUI() {
-    const meter = document.getElementById("level-meter");
+    const waveMeter = document.getElementById("wave-meter");
+    const waveLabel = document.getElementById("wave-label");
     const drawerMute = document.getElementById("drawer-mute");
     if (!window.HabiAudio) return;
     const muted = window.HabiAudio.isMuted();
-    if (meter) {
-      meter.classList.toggle("is-muted", muted);
-      meter.setAttribute("aria-pressed", muted ? "true" : "false");
+    if (waveMeter) {
+      waveMeter.classList.toggle("is-muted", muted);
+      waveMeter.setAttribute("aria-pressed", muted ? "true" : "false");
+    }
+    if (waveLabel && muted) {
+      waveLabel.textContent = "MUTED";
     }
     if (drawerMute) {
       drawerMute.classList.toggle("is-active", muted);
@@ -72,31 +76,121 @@
     }
   }
 
-  function startLevelMeterLoop() {
+  function startWaveMeterLoop() {
     if (meterRafId !== null) return;
-    const meter = document.getElementById("level-meter");
-    if (!meter) return;
-    const bars = Array.from(meter.querySelectorAll(".meter-bar"));
-    const total = bars.length;
+    const canvas = document.getElementById("wave-canvas");
+    const waveMeter = document.getElementById("wave-meter");
+    const waveLabel = document.getElementById("wave-label");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let phase = 0;
 
     const tick = () => {
-      const raw = window.HabiAudio ? window.HabiAudio.getAudioLevel() : 0;
-      const activeFallback =
-        window.HabiAudio &&
-        !window.HabiAudio.isMuted() &&
-        window.HabiAudio.getActiveVoiceCount() > 0
-          ? 0.25
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = canvas.clientWidth || 128;
+      const cssH = canvas.clientHeight || 34;
+      const targetW = Math.max(1, Math.round(cssW * dpr));
+      const targetH = Math.max(1, Math.round(cssH * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      const muted = Boolean(window.HabiAudio && window.HabiAudio.isMuted());
+      const activeVoices = window.HabiAudio ? window.HabiAudio.getActiveVoiceCount() : 0;
+      const rawLevel = window.HabiAudio ? window.HabiAudio.getAudioLevel() : 0;
+      const targetLevel = muted ? 0 : Math.max(rawLevel, activeVoices > 0 ? 0.35 : 0);
+      smoothedLevel = targetLevel > smoothedLevel
+        ? smoothedLevel * 0.4 + targetLevel * 0.6
+        : smoothedLevel * 0.86 + targetLevel * 0.14;
+
+      if (waveMeter) {
+        waveMeter.classList.toggle("is-active", !muted && smoothedLevel > 0.08);
+      }
+      if (waveLabel) {
+        if (muted) {
+          waveLabel.textContent = "MUTED";
+        } else if (smoothedLevel > 0.06) {
+          waveLabel.textContent = `${Math.min(100, Math.round(smoothedLevel * 100))}%`;
+        } else {
+          waveLabel.textContent = "WAVE";
+        }
+      }
+
+      const midY = cssH / 2;
+      const grad = ctx.createLinearGradient(0, 0, cssW, 0);
+      grad.addColorStop(0, "#ff5ca8");
+      grad.addColorStop(0.5, "#b388ff");
+      grad.addColorStop(1, "#38bdf8");
+
+      if (muted) {
+        ctx.strokeStyle = "rgba(255, 92, 168, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(4, midY);
+        ctx.lineTo(cssW - 4, midY);
+        ctx.stroke();
+        ctx.restore();
+        meterRafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      phase += 0.08 + smoothedLevel * 0.14;
+      const samples = window.HabiAudio && typeof window.HabiAudio.getWaveformData === "function"
+        ? window.HabiAudio.getWaveformData()
+        : null;
+
+      // Subtle glow underlay wave
+      ctx.beginPath();
+      const points = 48;
+      for (let i = 0; i <= points; i += 1) {
+        const u = i / points;
+        const x = 4 + u * (cssW - 8);
+        const envelope = Math.sin(u * Math.PI);
+        const sampleVal = samples
+          ? samples[Math.min(samples.length - 1, Math.floor(u * samples.length))]
           : 0;
-      const target = Math.max(raw, activeFallback);
-      smoothedLevel = target > smoothedLevel ? target : smoothedLevel * 0.84 + target * 0.16;
+        const synthWave = Math.sin(u * Math.PI * 3.5 + phase) * (0.12 + smoothedLevel * 0.65);
+        const yOffset = (sampleVal * 1.6 + synthWave) * (cssH * 0.36) * envelope;
+        const y = midY + yOffset;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.stroke();
 
-      const litCount = Math.round(smoothedLevel * total);
-      bars.forEach((bar, idx) => {
-        // Light from bottom bar (index total-1) upward to index 0
-        const fromBottom = total - 1 - idx;
-        bar.classList.toggle("is-lit", fromBottom < litCount);
-      });
+      // Crisp foreground Pink -> Blue wave line
+      ctx.beginPath();
+      for (let i = 0; i <= points; i += 1) {
+        const u = i / points;
+        const x = 4 + u * (cssW - 8);
+        const envelope = Math.sin(u * Math.PI);
+        const sampleVal = samples
+          ? samples[Math.min(samples.length - 1, Math.floor(u * samples.length))]
+          : 0;
+        const synthWave =
+          Math.sin(u * Math.PI * 4 - phase * 1.15) * (0.09 + smoothedLevel * 0.55) +
+          Math.sin(u * Math.PI * 8 + phase * 0.7) * (smoothedLevel * 0.22);
+        const yOffset = (sampleVal * 1.85 + synthWave) * (cssH * 0.38) * envelope;
+        const y = midY + yOffset;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.stroke();
 
+      ctx.restore();
       meterRafId = window.requestAnimationFrame(tick);
     };
 
@@ -232,17 +326,16 @@
   }
 
   function updateSoundButton() {
-    const btn = document.getElementById("mode-button");
-    const label = document.getElementById("mode-label");
-    if (!btn || !label || !window.HabiAudio) return;
+    const btn = document.getElementById("drawer-sound");
+    if (!btn || !window.HabiAudio) return;
     const on = window.HabiAudio.isEnabled();
     btn.classList.toggle("is-active", on);
     btn.setAttribute("aria-pressed", on ? "true" : "false");
-    label.textContent = on ? "chord mode" : "enable sound";
+    btn.textContent = on ? "Sound On" : "Enable Sound";
   }
 
   function initControls() {
-    const modeBtn = document.getElementById("mode-button");
+    const soundBtn = document.getElementById("drawer-sound");
     const keySelect = document.getElementById("key-select");
     const synthSelect = document.getElementById("synth-select");
     const guideToggle = document.getElementById("guide-toggle");
@@ -255,8 +348,8 @@
       }
     };
 
-    if (modeBtn) {
-      modeBtn.addEventListener("click", async () => {
+    if (soundBtn) {
+      soundBtn.addEventListener("click", async () => {
         await unlockAudio();
         if (window.HabiGesture && window.HabiGesture.getState().connectionState !== "connected") {
           window.HabiGesture.startTracking();
@@ -305,9 +398,9 @@
       });
     }
 
-    const levelMeter = document.getElementById("level-meter");
-    if (levelMeter) {
-      levelMeter.addEventListener("click", () => {
+    const waveMeter = document.getElementById("wave-meter");
+    if (waveMeter) {
+      waveMeter.addEventListener("click", () => {
         if (window.HabiAudio) {
           window.HabiAudio.toggleMute();
           updateMuteMeterUI();
@@ -369,7 +462,7 @@
   function initSidebarInteractions() {
     if (!window.HabiGesture) return;
 
-    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+    document.querySelectorAll("#left-guide-rows [data-degree]").forEach((row) => {
       const deg = Number(row.dataset.degree);
       const release = () => {
         if (window.HabiGesture.getState().manualOverrideActive) {
@@ -398,10 +491,10 @@
     if (minorBtn) minorBtn.addEventListener("click", () => window.HabiGesture.setQuality("minor"));
     if (majorBtn) majorBtn.addEventListener("click", () => window.HabiGesture.setQuality("major"));
 
-    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
-      row.addEventListener("click", () => {
-        if (row.dataset.voicing) {
-          window.HabiGesture.setVoicing(row.dataset.voicing);
+    document.querySelectorAll("#right-guide-rows [data-voicing]").forEach((pad) => {
+      pad.addEventListener("click", () => {
+        if (pad.dataset.voicing) {
+          window.HabiGesture.setVoicing(pad.dataset.voicing);
         }
       });
     });
@@ -571,7 +664,7 @@
     initHelpPopover();
     initKeyboardControls();
     initTrackerBridge();
-    startLevelMeterLoop();
+    startWaveMeterLoop();
     updateMuteMeterUI();
     refreshCameraUI();
   }

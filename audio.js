@@ -81,6 +81,7 @@
   let compressor = null;
   let analyser = null;
   let analyserBuffer = null;
+  let waveformBuffer = null;
 
   let enabled = false;
   let muted = false;
@@ -208,6 +209,7 @@
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.72;
     analyserBuffer = new Uint8Array(analyser.frequencyBinCount);
+    waveformBuffer = new Float32Array(analyser.fftSize);
 
     masterGain.connect(compressor);
     compressor.connect(analyser);
@@ -405,6 +407,22 @@
     return Math.min(1, rms * 3.4);
   }
 
+  function getWaveformData() {
+    if (!analyser || !waveformBuffer || muted || !audioCtx || audioCtx.state !== "running") {
+      return null;
+    }
+    if (typeof analyser.getFloatTimeDomainData === "function") {
+      analyser.getFloatTimeDomainData(waveformBuffer);
+      return waveformBuffer;
+    }
+    analyser.getByteTimeDomainData(analyserBuffer);
+    const len = Math.min(analyserBuffer.length, waveformBuffer.length);
+    for (let i = 0; i < len; i += 1) {
+      waveformBuffer[i] = (analyserBuffer[i] - 128) / 128;
+    }
+    return waveformBuffer;
+  }
+
   function onStateChange(listener) {
     stateListeners.add(listener);
     return () => stateListeners.delete(listener);
@@ -427,6 +445,7 @@
     isMuted,
     getActiveVoiceCount,
     getAudioLevel,
+    getWaveformData,
     onStateChange
   };
 })();
