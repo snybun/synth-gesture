@@ -232,17 +232,16 @@
   }
 
   function updateSoundButton() {
-    const btn = document.getElementById("mode-button");
-    const label = document.getElementById("mode-label");
-    if (!btn || !label || !window.HabiAudio) return;
+    const btn = document.getElementById("drawer-sound");
+    if (!btn || !window.HabiAudio) return;
     const on = window.HabiAudio.isEnabled();
     btn.classList.toggle("is-active", on);
     btn.setAttribute("aria-pressed", on ? "true" : "false");
-    label.textContent = on ? "chord mode" : "enable sound";
+    btn.textContent = on ? "Sound On" : "Enable Sound";
   }
 
   function initControls() {
-    const modeBtn = document.getElementById("mode-button");
+    const soundBtn = document.getElementById("drawer-sound");
     const keySelect = document.getElementById("key-select");
     const synthSelect = document.getElementById("synth-select");
     const guideToggle = document.getElementById("guide-toggle");
@@ -255,8 +254,8 @@
       }
     };
 
-    if (modeBtn) {
-      modeBtn.addEventListener("click", async () => {
+    if (soundBtn) {
+      soundBtn.addEventListener("click", async () => {
         await unlockAudio();
         if (window.HabiGesture && window.HabiGesture.getState().connectionState !== "connected") {
           window.HabiGesture.startTracking();

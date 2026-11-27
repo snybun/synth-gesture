@@ -20,7 +20,7 @@
       </div>
     </div>
 
-    <div class="hud-top-left" role="toolbar" aria-label="Menu and quick status">
+    <div class="hud-top-left" role="toolbar" aria-label="Menu">
       <button
         type="button"
         id="menu-toggle"
@@ -34,12 +34,6 @@
           <span class="hamburger-line"></span>
           <span class="hamburger-line"></span>
         </span>
-      </button>
-
-      <button type="button" id="mode-button" class="hud-pill hud-pill--mode" aria-pressed="false">
-        <span aria-hidden="true">✨</span>
-        <span id="mode-label">enable sound</span>
-        <span aria-hidden="true">✨</span>
       </button>
     </div>
 
@@ -87,6 +81,9 @@
       </div>
 
       <div class="drawer-section drawer-actions">
+        <button type="button" id="drawer-sound" class="hud-pill hud-pill--full" aria-pressed="false">
+          Enable Sound
+        </button>
         <button type="button" id="guide-toggle" class="hud-pill hud-pill--full" aria-expanded="true" aria-controls="left-sidebar right-sidebar">
           Close Guide
         </button>
