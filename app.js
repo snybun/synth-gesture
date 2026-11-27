@@ -18,7 +18,7 @@
   function updateGuideHighlights(state) {
     if (!state) return;
 
-    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+    document.querySelectorAll("#left-guide-rows [data-degree]").forEach((row) => {
       const deg = Number(row.dataset.degree);
       const active = state.degree === deg;
       row.classList.toggle("is-active", active);
@@ -34,10 +34,10 @@
       majorBtn.setAttribute("aria-pressed", state.quality === "major" ? "true" : "false");
     }
 
-    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
-      const active = row.dataset.voicing === state.voicing;
-      row.classList.toggle("is-active", active);
-      row.setAttribute("aria-pressed", active ? "true" : "false");
+    document.querySelectorAll("#right-guide-rows [data-voicing]").forEach((pad) => {
+      const active = pad.dataset.voicing === state.voicing;
+      pad.classList.toggle("is-active", active);
+      pad.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
     const lowBtn = document.getElementById("octave-low");
@@ -462,7 +462,7 @@
   function initSidebarInteractions() {
     if (!window.HabiGesture) return;
 
-    document.querySelectorAll("#left-guide-rows .guide-row").forEach((row) => {
+    document.querySelectorAll("#left-guide-rows [data-degree]").forEach((row) => {
       const deg = Number(row.dataset.degree);
       const release = () => {
         if (window.HabiGesture.getState().manualOverrideActive) {
@@ -491,10 +491,10 @@
     if (minorBtn) minorBtn.addEventListener("click", () => window.HabiGesture.setQuality("minor"));
     if (majorBtn) majorBtn.addEventListener("click", () => window.HabiGesture.setQuality("major"));
 
-    document.querySelectorAll("#right-guide-rows .guide-row").forEach((row) => {
-      row.addEventListener("click", () => {
-        if (row.dataset.voicing) {
-          window.HabiGesture.setVoicing(row.dataset.voicing);
+    document.querySelectorAll("#right-guide-rows [data-voicing]").forEach((pad) => {
+      pad.addEventListener("click", () => {
+        if (pad.dataset.voicing) {
+          window.HabiGesture.setVoicing(pad.dataset.voicing);
         }
       });
     });
