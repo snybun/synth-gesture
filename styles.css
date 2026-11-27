@@ -151,7 +151,7 @@ body {
 .hud-pill:focus-visible,
 .hud-select:focus-visible,
 .help-button:focus-visible,
-.level-meter:focus-visible {
+.wave-meter:focus-visible {
   outline: 2px solid var(--blue-bright);
   outline-offset: 2px;
 }
@@ -365,49 +365,6 @@ body {
   color: #f6f4ff;
 }
 
-.level-meter {
-  position: fixed;
-  top: 14px;
-  right: 14px;
-  z-index: 10;
-  width: 68px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  cursor: pointer;
-}
-
-.meter-bar {
-  display: block;
-  width: 100%;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(18, 22, 46, 0.8);
-  border: 1px solid rgba(125, 211, 252, 0.16);
-  transition: background-color 70ms ease, box-shadow 70ms ease;
-}
-
-.meter-bar.is-lit {
-  background: var(--blue);
-  border-color: var(--blue-bright);
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
-}
-
-.meter-bar:nth-child(-n + 5).is-lit {
-  background: var(--pink);
-  border-color: var(--pink-bright);
-  box-shadow: 0 0 9px rgba(255, 92, 168, 0.7);
-}
-
-.level-meter.is-muted .meter-bar {
-  background: rgba(255, 92, 168, 0.22);
-  border-color: rgba(255, 92, 168, 0.42);
-  box-shadow: none;
-}
-
 .chord-readout {
   position: fixed;
   left: 50%;
@@ -434,14 +391,72 @@ body {
   transform: translateX(-50%) scale(1.08);
 }
 
-.help-button {
+.hud-bottom-left {
   position: fixed;
   left: 14px;
   bottom: 14px;
   z-index: 12;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wave-meter {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 92, 168, 0.42);
+  background: linear-gradient(135deg, rgba(28, 18, 52, 0.86), rgba(14, 24, 54, 0.86));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), 0 0 18px rgba(56, 189, 248, 0.16);
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.wave-meter:hover {
+  border-color: var(--blue-bright);
+  box-shadow: 0 8px 26px rgba(56, 189, 248, 0.28), 0 0 18px rgba(255, 92, 168, 0.24);
+}
+
+.wave-meter.is-active {
+  border-color: rgba(125, 211, 252, 0.72);
+  box-shadow: 0 8px 26px rgba(255, 92, 168, 0.28), 0 0 20px rgba(56, 189, 248, 0.28);
+}
+
+.wave-meter.is-muted {
+  border-color: rgba(255, 92, 168, 0.3);
+  opacity: 0.75;
+}
+
+.wave-canvas {
+  width: 128px;
+  height: 34px;
+  display: block;
+}
+
+.wave-meta {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--blue-bright);
+  min-width: 38px;
+  text-align: right;
+}
+
+.wave-meter.is-muted .wave-meta {
+  color: var(--pink-bright);
+}
+
+.help-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   border: 1px solid rgba(56, 189, 248, 0.45);
   background: linear-gradient(135deg, rgba(28, 20, 54, 0.88), rgba(16, 28, 56, 0.88));
   color: var(--blue-bright);
@@ -465,7 +480,7 @@ body {
 .help-popover {
   position: fixed;
   left: 14px;
-  bottom: 60px;
+  bottom: 68px;
   z-index: 15;
   width: min(334px, calc(100vw - 28px));
   padding: 14px 15px;
