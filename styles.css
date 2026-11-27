@@ -911,50 +911,70 @@ body {
     padding-right: 24px;
   }
 
-  .level-meter {
-    top: 10px;
-    right: 10px;
-    width: 50px;
-    gap: 3px;
-  }
-
-  .meter-bar {
-    height: 4px;
-  }
-
   .hand-sidebar {
-    width: 132px;
-    padding: 9px 8px;
+    padding: 9px;
+    gap: 7px;
   }
 
   .hand-sidebar--left {
-    top: 58px;
+    top: 54px;
     left: 10px;
+    width: 162px;
   }
 
   .hand-sidebar--right {
-    top: 96px;
+    top: 10px;
     right: 10px;
+    width: 162px;
   }
 
-  .guide-row {
-    padding: 4px 6px;
-    font-size: 0.74rem;
-    gap: 6px;
+  .degree-chip {
+    grid-template-columns: 20px 24px 1fr;
+    padding: 5px 6px;
+    gap: 4px;
   }
 
-  .guide-row--right {
-    gap: 8px;
+  .gesture-code {
+    display: none;
   }
 
-  .hand-glyph {
-    width: 20px;
-    height: 20px;
-    font-size: 0.98rem;
+  .guide-note {
+    font-size: 0.76rem;
   }
 
-  .split-item {
-    font-size: 0.66rem;
-    padding: 4px 2px;
+  .voicing-pad {
+    padding: 7px 8px;
+    gap: 4px;
+  }
+
+  .guide-voicing {
+    font-size: 0.7rem;
+  }
+
+  .hud-bottom-left {
+    left: 10px;
+    bottom: 10px;
+    gap: 7px;
+  }
+
+  .wave-meter {
+    height: 38px;
+    padding: 4px 9px 4px 6px;
+    gap: 7px;
+  }
+
+  .wave-canvas {
+    width: 84px;
+    height: 28px;
+  }
+
+  .help-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .chord-readout {
+    bottom: 58px;
+    font-size: 1rem;
   }
 }
