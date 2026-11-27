@@ -171,43 +171,59 @@
       </div>
     </aside>
 
-    <aside class="hand-sidebar hand-sidebar--right" id="right-sidebar" aria-label="Right hand chord voicing guide">
-      <div class="sidebar-header">RIGHT HAND</div>
-      <div class="sidebar-rows" id="right-guide-rows">
-        <button type="button" class="guide-row guide-row--right is-active" data-voicing="root" aria-pressed="true">
-          <span class="hand-glyph" aria-hidden="true">☝️</span>
+    <aside class="hand-sidebar hand-sidebar--right" id="right-sidebar" aria-label="Right hand chord voicing pads">
+      <div class="guide-head">
+        <span class="guide-dot guide-dot--blue" aria-hidden="true"></span>
+        <span class="guide-kicker">VOICING</span>
+        <span class="guide-tag guide-tag--blue">RIGHT</span>
+      </div>
+
+      <div class="voicing-grid" id="right-guide-rows">
+        <button type="button" class="voicing-pad is-active" data-voicing="root" aria-pressed="true">
+          <span class="pad-pips" aria-label="1 finger up">
+            <i class="vpip is-up"></i><i class="vpip"></i><i class="vpip"></i><i class="vpip"></i>
+          </span>
           <span class="guide-voicing">Root</span>
+          <span class="pad-sub">1F</span>
         </button>
-        <button type="button" class="guide-row guide-row--right" data-voicing="first" aria-pressed="false">
-          <span class="hand-glyph" aria-hidden="true">✌️</span>
-          <span class="guide-voicing">1st</span>
+
+        <button type="button" class="voicing-pad" data-voicing="first" aria-pressed="false">
+          <span class="pad-pips" aria-label="2 fingers up">
+            <i class="vpip is-up"></i><i class="vpip is-up"></i><i class="vpip"></i><i class="vpip"></i>
+          </span>
+          <span class="guide-voicing">1st Inv</span>
+          <span class="pad-sub">2F</span>
         </button>
-        <button type="button" class="guide-row guide-row--right" data-voicing="maj7" aria-pressed="false">
-          <span class="hand-glyph hand-glyph--svg" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="22" height="22"><g fill="#f5b935" stroke="#c78316" stroke-width="1.2" stroke-linejoin="round"><rect x="7" y="4" width="3.6" height="12" rx="1.8"/><rect x="11.4" y="2.5" width="3.6" height="13.5" rx="1.8"/><rect x="15.8" y="4" width="3.6" height="12" rx="1.8"/><path d="M6.8 14h14.4v6.5a5 5 0 0 1-5 5h-4.4a5 5 0 0 1-5-5V14z"/><rect x="17.5" y="13.5" width="3.6" height="6" rx="1.8" fill="#e5a124"/><path d="M8.5 17.5h6.5a2 2 0 0 1 0 4H8.5z" fill="#e5a124"/></g></svg>
+
+        <button type="button" class="voicing-pad" data-voicing="maj7" aria-pressed="false">
+          <span class="pad-pips" aria-label="3 fingers up">
+            <i class="vpip is-up"></i><i class="vpip is-up"></i><i class="vpip is-up"></i><i class="vpip"></i>
           </span>
           <span class="guide-voicing">Maj 7</span>
+          <span class="pad-sub">3F</span>
         </button>
-        <button type="button" class="guide-row guide-row--right" data-voicing="dom7" aria-pressed="false">
-          <span class="hand-glyph hand-glyph--svg" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="22" height="22"><g fill="#f5b935" stroke="#c78316" stroke-width="1.2" stroke-linejoin="round"><rect x="6" y="4" width="3.5" height="12" rx="1.7"/><rect x="10.2" y="2.5" width="3.5" height="13.5" rx="1.7"/><rect x="14.4" y="3.5" width="3.5" height="12.5" rx="1.7"/><rect x="18.6" y="6" width="3.3" height="10.5" rx="1.6"/><path d="M6 14h16v6.5a5 5 0 0 1-5 5h-6a5 5 0 0 1-5-5V14z"/><path d="M8 17.5h7a2 2 0 0 1 0 4H8z" fill="#e5a124"/></g></svg>
+
+        <button type="button" class="voicing-pad" data-voicing="dom7" aria-pressed="false">
+          <span class="pad-pips" aria-label="4 fingers up">
+            <i class="vpip is-up"></i><i class="vpip is-up"></i><i class="vpip is-up"></i><i class="vpip is-up"></i>
           </span>
           <span class="guide-voicing">Dom 7</span>
+          <span class="pad-sub">4F</span>
         </button>
       </div>
 
-      <div class="sidebar-subhead">OCTAVE</div>
-      <div class="sidebar-split" role="group" aria-label="Octave range">
-        <button type="button" class="split-item" id="octave-low" data-octave="low" aria-pressed="false">
-          <span class="hand-glyph hand-glyph--svg" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="20" height="20"><g fill="#f5b935" stroke="#c78316" stroke-width="1.2" stroke-linejoin="round"><rect x="11.5" y="3" width="3.8" height="13" rx="1.9"/><path d="M3.5 14.5l6.5 1.5v4l-5.5-2a2 2 0 0 1-1-3.5z"/><path d="M10 13.5h11v7a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-7z"/></g></svg>
-          </span>
-          <span>Low</span>
-        </button>
-        <button type="button" class="split-item is-active" id="octave-high" data-octave="high" aria-pressed="true">
-          <span class="hand-glyph" aria-hidden="true">☝️</span>
-          <span>High</span>
-        </button>
+      <div class="octave-block">
+        <span class="octave-label">OCTAVE · THUMB</span>
+        <div class="segmented-pill segmented-pill--blue" role="group" aria-label="Octave range">
+          <button type="button" class="seg-btn" id="octave-low" data-octave="low" aria-pressed="false">
+            <span>Low</span>
+            <span class="seg-hint">Out</span>
+          </button>
+          <button type="button" class="seg-btn is-active" id="octave-high" data-octave="high" aria-pressed="true">
+            <span>High</span>
+            <span class="seg-hint">In</span>
+          </button>
+        </div>
       </div>
     </aside>
 
