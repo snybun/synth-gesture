@@ -93,51 +93,80 @@
       </div>
     </nav>
 
-    <aside class="hand-sidebar hand-sidebar--left" id="left-sidebar" aria-label="Left hand note guide">
-      <div class="sidebar-header">LEFT HAND</div>
-      <div class="sidebar-rows" id="left-guide-rows">
-        <button type="button" class="guide-row" data-degree="6">
-          <span class="guide-note" data-degree-label="6">G#</span>
-          <span class="hand-glyph" aria-hidden="true">🤟</span>
+    <aside class="hand-sidebar hand-sidebar--left" id="left-sidebar" aria-label="Left hand chord roots">
+      <div class="guide-head">
+        <span class="guide-dot guide-dot--pink" aria-hidden="true"></span>
+        <span class="guide-kicker">MELODY</span>
+        <span class="guide-tag">LEFT</span>
+      </div>
+
+      <div class="segmented-pill" role="group" aria-label="Chord quality (tilt left or right)">
+        <button type="button" class="seg-btn" id="quality-minor" data-quality="minor" aria-pressed="false">
+          <span class="seg-arrow" aria-hidden="true">↖</span>
+          <span>Minor</span>
         </button>
-        <button type="button" class="guide-row" data-degree="5">
-          <span class="guide-note" data-degree-label="5">F#</span>
-          <span class="hand-glyph" aria-hidden="true">🤘</span>
-        </button>
-        <button type="button" class="guide-row" data-degree="4">
-          <span class="guide-note" data-degree-label="4">E</span>
-          <span class="hand-glyph" aria-hidden="true">🖐️</span>
-        </button>
-        <button type="button" class="guide-row" data-degree="3">
-          <span class="guide-note" data-degree-label="3">D</span>
-          <span class="hand-glyph hand-glyph--svg" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="22" height="22"><g fill="#f5b935" stroke="#c78316" stroke-width="1.2" stroke-linejoin="round"><rect x="6" y="4" width="3.5" height="12" rx="1.7"/><rect x="10.2" y="2.5" width="3.5" height="13.5" rx="1.7"/><rect x="14.4" y="3.5" width="3.5" height="12.5" rx="1.7"/><rect x="18.6" y="6" width="3.3" height="10.5" rx="1.6"/><path d="M6 14h16v6.5a5 5 0 0 1-5 5h-6a5 5 0 0 1-5-5V14z"/><path d="M8 17.5h7a2 2 0 0 1 0 4H8z" fill="#e5a124"/></g></svg>
-          </span>
-        </button>
-        <button type="button" class="guide-row" data-degree="2">
-          <span class="guide-note" data-degree-label="2">C#</span>
-          <span class="hand-glyph hand-glyph--svg" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="22" height="22"><g fill="#f5b935" stroke="#c78316" stroke-width="1.2" stroke-linejoin="round"><rect x="7" y="4" width="3.6" height="12" rx="1.8"/><rect x="11.4" y="2.5" width="3.6" height="13.5" rx="1.8"/><rect x="15.8" y="4" width="3.6" height="12" rx="1.8"/><path d="M6.8 14h14.4v6.5a5 5 0 0 1-5 5h-4.4a5 5 0 0 1-5-5V14z"/><rect x="17.5" y="13.5" width="3.6" height="6" rx="1.8" fill="#e5a124"/><path d="M8.5 17.5h6.5a2 2 0 0 1 0 4H8.5z" fill="#e5a124"/></g></svg>
-          </span>
-        </button>
-        <button type="button" class="guide-row" data-degree="1">
-          <span class="guide-note" data-degree-label="1">B</span>
-          <span class="hand-glyph" aria-hidden="true">✌️</span>
-        </button>
-        <button type="button" class="guide-row" data-degree="0">
-          <span class="guide-note" data-degree-label="0">A</span>
-          <span class="hand-glyph" aria-hidden="true">☝️</span>
+        <button type="button" class="seg-btn is-active" id="quality-major" data-quality="major" aria-pressed="true">
+          <span>Major</span>
+          <span class="seg-arrow" aria-hidden="true">↗</span>
         </button>
       </div>
 
-      <div class="sidebar-split" role="group" aria-label="Chord quality">
-        <button type="button" class="split-item" id="quality-minor" data-quality="minor" aria-pressed="false">
-          <span class="tilt-badge" aria-hidden="true">↖</span>
-          <span>Minor</span>
+      <div class="degree-deck" id="left-guide-rows">
+        <button type="button" class="degree-chip" data-degree="6" aria-pressed="false">
+          <span class="degree-num">VII</span>
+          <span class="guide-note" data-degree-label="6">G#</span>
+          <span class="finger-pips" aria-label="Thumb, index, pinky up">
+            <i class="pip is-up"></i><i class="pip is-up"></i><i class="pip"></i><i class="pip"></i><i class="pip is-up"></i>
+          </span>
+          <span class="gesture-code">ILY</span>
         </button>
-        <button type="button" class="split-item is-active" id="quality-major" data-quality="major" aria-pressed="true">
-          <span class="tilt-badge" aria-hidden="true">↗</span>
-          <span>Major</span>
+        <button type="button" class="degree-chip" data-degree="5" aria-pressed="false">
+          <span class="degree-num">VI</span>
+          <span class="guide-note" data-degree-label="5">F#</span>
+          <span class="finger-pips" aria-label="Index and pinky up">
+            <i class="pip"></i><i class="pip is-up"></i><i class="pip"></i><i class="pip"></i><i class="pip is-up"></i>
+          </span>
+          <span class="gesture-code">ROCK</span>
+        </button>
+        <button type="button" class="degree-chip" data-degree="4" aria-pressed="false">
+          <span class="degree-num">V</span>
+          <span class="guide-note" data-degree-label="4">E</span>
+          <span class="finger-pips" aria-label="All 5 fingers up">
+            <i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i>
+          </span>
+          <span class="gesture-code">5F</span>
+        </button>
+        <button type="button" class="degree-chip" data-degree="3" aria-pressed="false">
+          <span class="degree-num">IV</span>
+          <span class="guide-note" data-degree-label="3">D</span>
+          <span class="finger-pips" aria-label="4 fingers up">
+            <i class="pip"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i>
+          </span>
+          <span class="gesture-code">4F</span>
+        </button>
+        <button type="button" class="degree-chip" data-degree="2" aria-pressed="false">
+          <span class="degree-num">III</span>
+          <span class="guide-note" data-degree-label="2">C#</span>
+          <span class="finger-pips" aria-label="3 fingers up">
+            <i class="pip"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip"></i>
+          </span>
+          <span class="gesture-code">3F</span>
+        </button>
+        <button type="button" class="degree-chip" data-degree="1" aria-pressed="false">
+          <span class="degree-num">II</span>
+          <span class="guide-note" data-degree-label="1">B</span>
+          <span class="finger-pips" aria-label="2 fingers up">
+            <i class="pip"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip"></i><i class="pip"></i>
+          </span>
+          <span class="gesture-code">2F</span>
+        </button>
+        <button type="button" class="degree-chip" data-degree="0" aria-pressed="false">
+          <span class="degree-num">I</span>
+          <span class="guide-note" data-degree-label="0">A</span>
+          <span class="finger-pips" aria-label="1 finger up">
+            <i class="pip"></i><i class="pip is-up"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i>
+          </span>
+          <span class="gesture-code">1F</span>
         </button>
       </div>
     </aside>
