@@ -182,38 +182,32 @@
       </div>
     </aside>
 
-    <button
-      type="button"
-      id="level-meter"
-      class="level-meter"
-      aria-label="Audio level meter and mute toggle"
-      aria-pressed="false"
-      title="Click to mute or unmute (M)"
-    >
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-      <span class="meter-bar"></span>
-    </button>
-
     <div class="chord-readout" id="chord-readout" role="status" aria-live="polite">--</div>
 
-    <button
-      type="button"
-      id="help-toggle"
-      class="help-button"
-      aria-label="Open controls help"
-      aria-expanded="false"
-      aria-controls="help-popover"
-    >
-      ?
-    </button>
+    <div class="hud-bottom-left">
+      <button
+        type="button"
+        id="wave-meter"
+        class="wave-meter"
+        aria-label="Audio wave volume meter and mute toggle"
+        aria-pressed="false"
+        title="Click to mute or unmute (M)"
+      >
+        <canvas id="wave-canvas" class="wave-canvas" width="144" height="36" aria-hidden="true"></canvas>
+        <span class="wave-meta" id="wave-label">WAVE</span>
+      </button>
+
+      <button
+        type="button"
+        id="help-toggle"
+        class="help-button"
+        aria-label="Open controls help"
+        aria-expanded="false"
+        aria-controls="help-popover"
+      >
+        ?
+      </button>
+    </div>
 
     <aside id="help-popover" class="help-popover" role="dialog" aria-label="Habi gesture and keyboard controls" hidden>
       <div class="help-header">
