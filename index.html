@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Habi — Fullscreen Gesture Chord Synth</title>
+  <title>Habi</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <div class="stage" id="stage">
     <video id="camera-video" class="camera-feed camera-feed--mirrored" autoplay playsinline muted></video>
@@ -15,20 +17,16 @@
     <div class="camera-fallback" id="camera-fallback" aria-live="polite">
       <div class="fallback-card">
         <p class="fallback-title" id="fallback-title">Starting camera &amp; hand tracking…</p>
-        <p class="fallback-hint" id="fallback-hint">Allow camera access to play chords with your hands, or use keys 1–7.</p>
-        <button type="button" id="fallback-retry" class="hud-pill hud-pill--accent" hidden>Enable Camera &amp; Sound</button>
+        <p class="fallback-hint" id="fallback-hint">Allow camera access to play chords with your hands, or use keys 1–7.
+        </p>
+        <button type="button" id="fallback-retry" class="hud-pill hud-pill--accent" hidden>Enable Camera &amp;
+          Sound</button>
       </div>
     </div>
 
     <div class="hud-top-left" role="toolbar" aria-label="Menu">
-      <button
-        type="button"
-        id="menu-toggle"
-        class="hamburger-button"
-        aria-label="Open menu sidebar"
-        aria-expanded="false"
-        aria-controls="control-drawer"
-      >
+      <button type="button" id="menu-toggle" class="hamburger-button" aria-label="Open menu sidebar"
+        aria-expanded="false" aria-controls="control-drawer">
         <span class="hamburger-lines" aria-hidden="true">
           <span class="hamburger-line"></span>
           <span class="hamburger-line"></span>
@@ -84,7 +82,8 @@
         <button type="button" id="drawer-sound" class="hud-pill hud-pill--full" aria-pressed="false">
           Enable Sound
         </button>
-        <button type="button" id="guide-toggle" class="hud-pill hud-pill--full" aria-expanded="true" aria-controls="left-sidebar right-sidebar">
+        <button type="button" id="guide-toggle" class="hud-pill hud-pill--full" aria-expanded="true"
+          aria-controls="left-sidebar right-sidebar">
           Close Guide
         </button>
         <button type="button" id="drawer-mute" class="hud-pill hud-pill--full" aria-pressed="false">
@@ -116,7 +115,8 @@
           <span class="degree-num">VII</span>
           <span class="guide-note" data-degree-label="6">G#</span>
           <span class="finger-pips" aria-label="Thumb, index, pinky up">
-            <i class="pip is-up"></i><i class="pip is-up"></i><i class="pip"></i><i class="pip"></i><i class="pip is-up"></i>
+            <i class="pip is-up"></i><i class="pip is-up"></i><i class="pip"></i><i class="pip"></i><i
+              class="pip is-up"></i>
           </span>
           <span class="gesture-code">ILY</span>
         </button>
@@ -132,7 +132,8 @@
           <span class="degree-num">V</span>
           <span class="guide-note" data-degree-label="4">E</span>
           <span class="finger-pips" aria-label="All 5 fingers up">
-            <i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i>
+            <i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i
+              class="pip is-up"></i>
           </span>
           <span class="gesture-code">5F</span>
         </button>
@@ -140,7 +141,8 @@
           <span class="degree-num">IV</span>
           <span class="guide-note" data-degree-label="3">D</span>
           <span class="finger-pips" aria-label="4 fingers up">
-            <i class="pip"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i>
+            <i class="pip"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i
+              class="pip is-up"></i>
           </span>
           <span class="gesture-code">4F</span>
         </button>
@@ -148,7 +150,8 @@
           <span class="degree-num">III</span>
           <span class="guide-note" data-degree-label="2">C#</span>
           <span class="finger-pips" aria-label="3 fingers up">
-            <i class="pip"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip"></i>
+            <i class="pip"></i><i class="pip is-up"></i><i class="pip is-up"></i><i class="pip is-up"></i><i
+              class="pip"></i>
           </span>
           <span class="gesture-code">3F</span>
         </button>
@@ -230,26 +233,14 @@
     <div class="chord-readout" id="chord-readout" role="status" aria-live="polite">--</div>
 
     <div class="hud-bottom-left">
-      <button
-        type="button"
-        id="wave-meter"
-        class="wave-meter"
-        aria-label="Audio wave volume meter and mute toggle"
-        aria-pressed="false"
-        title="Click to mute or unmute (M)"
-      >
+      <button type="button" id="wave-meter" class="wave-meter" aria-label="Audio wave volume meter and mute toggle"
+        aria-pressed="false" title="Click to mute or unmute (M)">
         <canvas id="wave-canvas" class="wave-canvas" width="144" height="36" aria-hidden="true"></canvas>
         <span class="wave-meta" id="wave-label">WAVE</span>
       </button>
 
-      <button
-        type="button"
-        id="help-toggle"
-        class="help-button"
-        aria-label="Open controls help"
-        aria-expanded="false"
-        aria-controls="help-popover"
-      >
+      <button type="button" id="help-toggle" class="help-button" aria-label="Open controls help" aria-expanded="false"
+        aria-controls="help-popover">
         ?
       </button>
     </div>
@@ -260,9 +251,12 @@
         <button type="button" id="help-close" class="help-close" aria-label="Close help">×</button>
       </div>
       <div class="help-body">
-        <p><strong>Left Hand:</strong> Hold 1–5 fingers, 🤘, or 🤟 to play scale chords. Tilt left for <em>Minor</em>, right for <em>Major</em>.</p>
-        <p><strong>Right Hand:</strong> Hold 1–4 fingers for <em>Root</em>, <em>1st</em>, <em>Maj 7</em>, or <em>Dom 7</em>. Extend thumb for <em>Low</em> octave, tuck for <em>High</em>.</p>
-        <p class="help-keys"><strong>Keyboard:</strong> <code>1–7</code> play chords · <code>Z/X</code> Min/Maj · <code>Q W E R</code> voicing · <code>O</code> octave · <code>G</code> guide · <code>M</code> mute</p>
+        <p><strong>Left Hand:</strong> Hold 1–5 fingers, 🤘, or 🤟 to play scale chords. Tilt left for <em>Minor</em>,
+          right for <em>Major</em>.</p>
+        <p><strong>Right Hand:</strong> Hold 1–4 fingers for <em>Root</em>, <em>1st</em>, <em>Maj 7</em>, or <em>Dom
+            7</em>. Extend thumb for <em>Low</em> octave, tuck for <em>High</em>.</p>
+        <p class="help-keys"><strong>Keyboard:</strong> <code>1–7</code> play chords · <code>Z/X</code> Min/Maj ·
+          <code>Q W E R</code> voicing · <code>O</code> octave · <code>G</code> guide · <code>M</code> mute</p>
       </div>
     </aside>
 
@@ -277,4 +271,5 @@
   <script src="gesture.js"></script>
   <script src="app.js"></script>
 </body>
+
 </html>

@@ -21,7 +21,7 @@ If you prefer running hand tracking in Python instead of the browser:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .\.venv\Scripts\python.exe backend\download_model.py
 .\.venv\Scripts\python.exe backend\server.py
 ```
