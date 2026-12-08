@@ -125,17 +125,17 @@
 
       const midY = cssH / 2;
       const grad = ctx.createLinearGradient(0, 0, cssW, 0);
-      grad.addColorStop(0, "#ff5ca8");
-      grad.addColorStop(0.5, "#b388ff");
-      grad.addColorStop(1, "#38bdf8");
+      grad.addColorStop(0, "#5d6778");
+      grad.addColorStop(0.5, "#1e232b");
+      grad.addColorStop(1, "#6c7688");
 
       if (muted) {
-        ctx.strokeStyle = "rgba(255, 92, 168, 0.55)";
+        ctx.strokeStyle = "rgba(124, 133, 148, 0.7)";
         ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        ctx.moveTo(4, midY);
-        ctx.lineTo(cssW - 4, midY);
+        ctx.moveTo(6, midY);
+        ctx.lineTo(cssW - 6, midY);
         ctx.stroke();
         ctx.restore();
         meterRafId = window.requestAnimationFrame(tick);
@@ -147,12 +147,12 @@
         ? window.HabiAudio.getWaveformData()
         : null;
 
-      // Subtle glow underlay wave
+      // Soft sculpted neumorphic underlay wave
       ctx.beginPath();
       const points = 48;
       for (let i = 0; i <= points; i += 1) {
         const u = i / points;
-        const x = 4 + u * (cssW - 8);
+        const x = 6 + u * (cssW - 12);
         const envelope = Math.sin(u * Math.PI);
         const sampleVal = samples
           ? samples[Math.min(samples.length - 1, Math.floor(u * samples.length))]
@@ -163,16 +163,16 @@
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = "rgba(148, 158, 174, 0.42)";
+      ctx.lineWidth = 4.5;
       ctx.lineCap = "round";
       ctx.stroke();
 
-      // Crisp foreground Pink -> Blue wave line
+      // Crisp monochrome graphite foreground wave
       ctx.beginPath();
       for (let i = 0; i <= points; i += 1) {
         const u = i / points;
-        const x = 4 + u * (cssW - 8);
+        const x = 6 + u * (cssW - 12);
         const envelope = Math.sin(u * Math.PI);
         const sampleVal = samples
           ? samples[Math.min(samples.length - 1, Math.floor(u * samples.length))]
@@ -186,7 +186,7 @@
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.1;
       ctx.lineCap = "round";
       ctx.stroke();
 
@@ -251,8 +251,8 @@
       });
     };
 
-    drawHand(frame.left, "rgba(255, 92, 168, 0.88)", "#ff94c8");
-    drawHand(frame.right, "rgba(56, 189, 248, 0.88)", "#7dd3fc");
+    drawHand(frame.left, "rgba(255, 255, 255, 0.9)", "#1e232b");
+    drawHand(frame.right, "rgba(218, 224, 234, 0.9)", "#4e5664");
     ctx.restore();
   }
 

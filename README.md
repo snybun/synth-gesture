@@ -50,7 +50,7 @@ In default key **`A`** (all 12 keys selectable in the top-left dropdown):
 
 ## Controls & Keyboard Fallback
 
-- **Top-Left (`☰` Hamburger Menu):** Opens the Pink & Blue sidebar drawer with **Key** selector (`A`–`G#`), **Synth Tone** (`Warm Synth`, `Cotton Pad`, `Copper Pluck`, `Electric Keys`), **Enable Sound**, **Close/Open Guide**, and **Mute Audio**.
-- **Original Habi Guides:** Pink **MELODY · LEFT** degree chips (`I–VII` with 5-dot finger indicators and Minor/Major tilt pill) and Blue **VOICING · RIGHT** 2×2 voicing pads (`Root`, `1st Inv`, `Maj 7`, `Dom 7`) with Thumb `Low/High` octave switch.
-- **Bottom-Left Wave Volume Meter:** Real-time Pink-to-Blue audio waveform visualizer (click or press `M` to mute/unmute) alongside the `?` controls button.
+- **Top-Left (`☰` Hamburger Menu):** Opens the white-grey neumorphic sidebar drawer with **Key** selector (`A`–`G#`), **Synth Tone** (`Warm Synth`, `Cotton Pad`, `Copper Pluck`, `Electric Keys`), **Enable Sound**, **Close/Open Guide**, and **Mute Audio**.
+- **Original Habi Guides:** Tactile **MELODY · LEFT** degree chips (`I–VII` with 5-dot finger indicators and Minor/Major tilt pill) and **VOICING · RIGHT** 2×2 voicing pads (`Root`, `1st Inv`, `Maj 7`, `Dom 7`) with Thumb `Low/High` octave switch.
+- **Bottom-Left Wave Volume Meter:** Real-time monochrome audio waveform visualizer (click or press `M` to mute/unmute) alongside the `?` controls button.
 - **Keyboard:** `1`–`7` play scale chords · `Z`/`X` Minor/Major · `Q`/`W`/`E`/`R` Root/1st/Maj 7/Dom 7 · `O` octave · `G` toggle guide · `M` mute.
