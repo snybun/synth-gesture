@@ -1034,9 +1034,22 @@ body {
     font-size: 0.76rem;
   }
 
+  .voicing-grid {
+    gap: 6px;
+  }
+
   .voicing-pad {
-    padding: 8px 9px;
+    min-width: 0;
+    padding: 7px 6px;
     gap: 4px;
+  }
+
+  .pad-top {
+    gap: 3px;
+  }
+
+  .pad-pips {
+    gap: 2px;
   }
 
   .guide-voicing {
