@@ -756,10 +756,10 @@ body {
   appearance: none;
   width: 100%;
   display: grid;
-  grid-template-columns: 28px 30px 1fr auto;
+  grid-template-columns: 26px 28px 1fr 28px;
   align-items: center;
   gap: 6px;
-  padding: 7px 9px;
+  padding: 5px 8px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.76);
   background: var(--neu-surface-solid);
@@ -825,17 +825,56 @@ body {
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
 }
 
-.gesture-code {
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--ink-muted);
-  min-width: 28px;
-  text-align: right;
+.guide-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--neu-surface-well);
+  box-shadow: var(--neu-shadow-in-sm);
+  font-size: 0.96rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: transform 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
 
-.degree-chip.is-active .gesture-code {
-  color: var(--ink-strong);
+.guide-emoji--sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 0.88rem;
+}
+
+.guide-emoji--svg svg,
+.seg-emoji--svg svg {
+  display: block;
+}
+
+.degree-chip.is-active .guide-emoji,
+.voicing-pad.is-active .guide-emoji {
+  background: var(--neu-surface-bright);
+  box-shadow:
+    2px 2px 4px rgba(162, 171, 186, 0.45),
+    -2px -2px 4px rgba(255, 255, 255, 0.95);
+  transform: scale(1.06);
+}
+
+.pad-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.seg-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.84rem;
+  line-height: 1;
 }
 
 .voicing-grid {
